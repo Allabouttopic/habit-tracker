@@ -147,6 +147,143 @@
     box-shadow:0 2px 10px color-mix(in srgb, var(--sess, var(--accent)) 35%, transparent);
   }
 
+  /* >>> HEUTE-RING: Ring in der "Heute"-Zeile, Abhakblatt und Tagesfarben ====== */
+  .heute-zeile{padding-top:9px;padding-bottom:9px;gap:11px}
+  .hr-mini{display:flex;flex:none;width:38px;height:38px}
+  .heute-zeile.leer .hr-mini{display:none}
+  .hr-ring{display:block;position:relative;width:100%;height:100%}
+  .hr-ring > svg{display:block;width:100%;height:100%}
+  .hr-ring circle{fill:none}
+  /* Abschnitte werden nur umgestellt, nie neu gebaut -- so gehen sie weich zu und weg */
+  .hr-seg{transition:stroke-dasharray 420ms var(--ease)}
+  .hr-zahl,.hr-scheibe{position:absolute;inset:22%;border-radius:50%;display:flex;align-items:center;justify-content:center}
+  .hr-zahl{
+    color:var(--text);font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;
+    transition:opacity 260ms var(--ease),transform 260ms var(--ease);
+  }
+  /* Alles erledigt: die Mitte traegt die Farben des Tages, in Bewegung */
+  .hr-scheibe{
+    overflow:hidden;isolation:isolate;color:var(--tinte,#0f1115);opacity:0;transform:scale(.35);
+    transition:opacity 220ms var(--ease),transform 300ms var(--ease);
+  }
+  .hr-scheibe::before{
+    content:"";position:absolute;inset:-28%;background:conic-gradient(at 40% 58%, var(--verlauf));
+    animation:hrFliesst 6s linear infinite;
+  }
+  .hr-scheibe svg{position:relative;width:48%;height:48%}
+  .hr-ring.zu .hr-scheibe{
+    opacity:1;transform:none;
+    transition:opacity 260ms var(--ease) var(--warte,0ms),transform 520ms var(--feder) var(--warte,0ms);
+  }
+  .hr-ring.zu .hr-zahl{opacity:0;transform:scale(.6);transition-delay:var(--warte,0ms)}
+  .hr-ring:not(.zu) .hr-scheibe::before,.overlay:not(.show) .hr-scheibe::before{animation-play-state:paused}
+
+  /* Das Blatt */
+  .hr-blatt{position:relative;isolation:isolate;overflow-x:hidden}
+  .hr-blatt h3{text-align:center}
+  .hr-gross{width:116px;height:116px;margin:2px auto 12px}
+  .hr-zeile{
+    display:flex;align-items:center;gap:11px;width:100%;min-height:50px;padding:5px 0;border:0;
+    border-top:1px solid var(--line);background:none;color:var(--text);text-align:left;cursor:pointer;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .hr-zeile .habit-icon,.hr-zeile .dot{flex:none}
+  .hr-name{display:flex;flex-direction:column;flex:1;min-width:0;font-size:14.5px;font-weight:600}
+  .hr-name small{color:var(--muted);font-size:11.5px;font-weight:600}
+  .hr-kreis{
+    position:relative;display:flex;align-items:center;justify-content:center;flex:none;
+    width:40px;height:40px;margin-right:-6px;color:#0f1115;
+  }
+  .hr-kreis::before{
+    content:"";position:absolute;inset:6px;border-radius:50%;
+    box-shadow:inset 0 0 0 2px color-mix(in srgb, var(--hc) 55%, transparent);
+    transition:background-color 300ms var(--ease) var(--v,0ms),box-shadow 300ms var(--ease) var(--v,0ms);
+  }
+  .hr-kreis.an::before{background:var(--hc);box-shadow:inset 0 0 0 2px transparent}
+  .hr-kreis.aus::before{box-shadow:none;border:1.5px dashed color-mix(in srgb, var(--muted) 55%, transparent)}
+  .hr-kreis svg{
+    position:relative;width:15px;height:15px;opacity:0;transform:scale(.3);
+    transition:opacity 220ms var(--ease) var(--v,0ms),transform 420ms var(--feder) var(--v,0ms);
+  }
+  .hr-kreis.an svg{opacity:1;transform:none}
+  .hr-kreis::after{content:"";position:absolute;inset:6px;border-radius:50%;border:2px solid var(--hc);opacity:0;pointer-events:none}
+  .hr-kreis.blitz::after{animation:hrWelle 700ms cubic-bezier(.25,.5,.4,1) var(--v,0ms)}
+  .hr-fertig{width:100%;margin-top:10px}
+  /* "Alle abhaken" sitzt beim Zaehler, weit weg von "Fertig". Ist alles erledigt,
+     bleibt sein Platz stehen, damit der Ring beim letzten Haken nicht springt. */
+  .btn.hr-alle{
+    margin:0 auto 14px;padding:8px 20px;min-height:38px;border-radius:999px;
+    transition:color var(--dur) var(--ease),background-color var(--dur) var(--ease),border-color var(--dur) var(--ease),transform .12s ease;
+  }
+  .btn.hr-alle:disabled{
+    border-color:transparent;background:transparent;box-shadow:none;transform:none;color:var(--good);cursor:default;
+  }
+  /* Solange das Blatt offen ist, steht hinter der Unschaerfe alles still */
+  body.hr-offen .sidebar *,body.hr-offen .sidebar *::before,body.hr-offen .sidebar *::after{animation-play-state:paused !important}
+
+  /* Tagesfarben: jede heute erledigte Gewohnheit mischt ihre Farbe dazu.
+     Nur Verlaeufe und Deckkraft, kein Weichzeichner -- kostet beim Wischen nichts. */
+  .sidebar{isolation:isolate}
+  .hr-hauch{position:absolute;left:0;right:0;top:0;height:480px;z-index:-1;pointer-events:none}
+  .hr-blatt .hr-hauch{height:300px}
+  /* Je Gewohnheit ein Fleck: weiss, solange sie heute offen ist, nach dem Haken in
+     ihrer Farbe -- beides blendet weich ineinander und mischt sich mit den anderen */
+  .hr-hauch i{position:absolute;inset:0}
+  .hr-hauch i::before,.hr-hauch i::after{
+    content:"";position:absolute;inset:0;opacity:0;transition:opacity 900ms var(--ease);
+  }
+  .hr-hauch i::before{background:radial-gradient(ellipse 62% 240px at var(--x) var(--y), rgba(255,255,255,.12), transparent 78%)}
+  .hr-hauch i::after{background:radial-gradient(ellipse 62% 240px at var(--x) var(--y), color-mix(in srgb, var(--f) 36%, transparent), transparent 78%)}
+  .hr-hauch i.offen::before,.hr-hauch i.an::after{opacity:1}
+  .hr-blatt .hr-hauch i::before,.hr-blatt .hr-hauch i::after{will-change:opacity}
+  /* Logo und Schrift sollen auf den Farben nicht untergehen: ein weicher ruhiger
+     Grund hinter dem Kopf (ohne Kante), Schrift eine Stufe heller, leiser Schatten */
+  .brand{position:relative}
+  .brand::before{
+    content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+    background:radial-gradient(ellipse 62% 66% at 50% 52%, rgba(15,17,21,.45) 25%, rgba(15,17,21,.2) 62%, transparent 100%);
+  }
+  .brand h1{filter:drop-shadow(0 1px 4px rgba(0,0,0,.8))}
+  .brand p{color:var(--text);text-shadow:0 1px 4px rgba(0,0,0,.9)}
+  .heute-stand{color:color-mix(in srgb, var(--text) 72%, var(--muted))}
+
+  @keyframes hrFliesst{to{transform:rotate(1turn)}}
+  @keyframes hrWelle{from{opacity:.95;transform:scale(1)}to{opacity:0;transform:scale(1.75)}}
+  body.no-anim .hr-hauch i::before,body.no-anim .hr-hauch i::after,body.no-anim .hr-seg,body.no-anim .hr-zahl,body.no-anim .hr-scheibe,
+  body.no-anim .hr-kreis::before,body.no-anim .hr-kreis svg{transition:none !important}
+  body.no-anim .hr-scheibe::before,body.no-anim .hr-kreis::after{animation:none !important}
+  @media (prefers-reduced-motion:reduce){
+    .hr-hauch i::before,.hr-hauch i::after,.hr-seg,.hr-zahl,.hr-scheibe,.hr-kreis::before,.hr-kreis svg{transition:none !important}
+    .hr-scheibe::before,.hr-kreis::after{animation:none !important}
+  }
+  @media print{ .hr-hauch{display:none} }
+  /* <<< HEUTE-RING ============================================================ */
+
+  /* >>> FARBEN IN BEWEGUNG (31.12.2026) ====================================
+     Nur auf der Startseite: jeder Farbfleck ist eine eigene kleine Ebene, die
+     langsam wandert. Bewegt werden nur Lage und Deckkraft. */
+  #hrHauch{overflow:hidden}
+  #hrHauch i{inset:auto;width:336px;height:276px;animation:hrZieht 7s ease-in-out infinite alternate}
+  #hrHauch i::before{background:radial-gradient(ellipse 220px 180px at 50% 50%, rgba(255,255,255,.18), transparent 76%)}
+  #hrHauch i::after{background:radial-gradient(ellipse 220px 180px at 50% 50%, color-mix(in srgb, var(--f) 46%, transparent), transparent 76%)}
+  #hrHauch i:nth-child(6n+1){left:calc(14.7% - 168px);top:-113px;transform-origin:300.5px 353px;animation-duration:7.00s;animation-delay:0.0s;animation-direction:alternate}
+  #hrHauch i:nth-child(6n+2){left:calc(78.7% - 168px);top:-123px;transform-origin:60.5px 363px;animation-duration:7.77s;animation-delay:-7.7s;animation-direction:alternate-reverse}
+  #hrHauch i:nth-child(6n+3){left:calc(49.3% - 168px);top:-18px;transform-origin:170.5px 258px;animation-duration:8.54s;animation-delay:-2.8s;animation-direction:alternate}
+  #hrHauch i:nth-child(6n+4){left:calc(6.7% - 168px);top:37px;transform-origin:330.5px 203px;animation-duration:9.31s;animation-delay:-10.5s;animation-direction:alternate-reverse}
+  #hrHauch i:nth-child(6n+5){left:calc(92% - 168px);top:27px;transform-origin:10.5px 213px;animation-duration:10.08s;animation-delay:-4.9s;animation-direction:alternate}
+  #hrHauch i:nth-child(6n+6){left:calc(50.7% - 168px);top:-143px;transform-origin:165.5px 383px;animation-duration:10.85s;animation-delay:-12.6s;animation-direction:alternate-reverse}
+  @keyframes hrZieht{
+    0%{transform:translate3d(-80px,-14px,0) scale(.9);opacity:.6}
+    50%{transform:translate3d(12px,45px,0) scale(1.25);opacity:1}
+    100%{transform:translate3d(80px,0,0) scale(1);opacity:.75}
+  }
+  /* Unter einem offenen Blatt steht alles still -- sonst muesste die Unschaerfe
+     darueber bei jedem Bild neu gerechnet werden */
+  body:has(.overlay.show) #hrHauch i{animation-play-state:paused}
+  body.no-anim #hrHauch i{animation:none !important}
+  @media (prefers-reduced-motion:reduce){ #hrHauch i{animation:none !important} }
+  /* <<< FARBEN IN BEWEGUNG ================================================= */
+
   /* Auswahlkreis rechts auf der Karte -- nur im Schnellmodus sichtbar */
   .habit-pick{
     position:absolute;right:12px;top:50%;transform:translateY(-50%) scale(.7);
@@ -214,7 +351,7 @@
      ein und faerbt den Rahmen der Auswahl -- dadurch wirkt die Liste nicht mehr
      durchgehend gleich dunkelgrau. */
   .habit-card{
-    background:var(--panel-2);
+    background:color-mix(in srgb, var(--panel-2) 55%, transparent);   /* leicht durchscheinend: die Farben ziehen durch */
     border:1px solid var(--line);
     border-radius:var(--r-m);padding:12px 12px;margin-bottom:10px;cursor:pointer;
     transition:border-color .15s,transform .05s,box-shadow .15s;position:relative;
@@ -316,23 +453,48 @@
   /* Ein nicht geplanter Tag schrumpft sonst auf .62 -- als Heute soll der Ring
      aber die volle Groesse haben, sonst faellt er nicht auf. */
   .trail i.t-leer.t-heute{transform:none}
-  /* Wochen-Anzeige (nur Loops mit Wochen-Ziel): sitzt rechts neben den Punkten,
-     wo die Zeile ohnehin frei ist. <b> statt <i>, damit die Regeln der Tagespunkte
-     nicht greifen. */
-  .wmeter{
-    margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:4px;
-    color:var(--muted);font-size:11px;font-weight:600;
+  /* >>> WOCHENZIELE: Wochenpunkte als beschrifteter Block rechts (nur Loops mit
+     Wochen-Ziel) -- oben rechts auf der Karte, in Zielen neben dem Haken */
+  .wblock{
+    position:absolute;top:10px;right:12px;z-index:1;pointer-events:none;
+    display:flex;flex-direction:column;align-items:center;gap:5px;min-width:74px;padding:6px 8px 7px;
+    border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.055);
+    transition:border-color var(--dur) var(--ease),background-color var(--dur) var(--ease);
   }
-  .wmeter em{font-style:normal;margin-right:2px;letter-spacing:.1px}
-  .wmeter b{
-    width:9px;height:9px;border-radius:50%;flex:none;
-    box-shadow:inset 0 0 0 1.4px color-mix(in srgb, var(--hc, var(--accent)) 55%, transparent);
+  .wblock small{color:var(--muted);font-size:9px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;line-height:1;white-space:nowrap}
+  .wblock > span{display:flex;gap:4px}
+  .wblock b{
+    width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--hc) 65%, transparent);
+    transition:background-color 260ms var(--ease),box-shadow 260ms var(--ease);
   }
-  .wmeter b.an{background:var(--hc, var(--accent));box-shadow:none}
-  .wmeter.fertig{color:#3ecf8e}
-  .wmeter.fertig b{background:#3ecf8e;box-shadow:none}
-  .wmeter u{display:inline-flex;text-decoration:none;color:#3ecf8e}
-  .wmeter u svg{width:12px;height:12px}
+  .wblock b.an{background:var(--hc);box-shadow:none}
+  .wblock.viele > span{gap:3px}
+  .wblock.viele b{width:8px;height:8px}
+  .wblock.ok{border-color:color-mix(in srgb, var(--good) 55%, transparent);background:rgba(62,207,142,.1)}
+  .wblock.ok small{color:var(--good)}
+  .habit-card.mit-woche .habit-top,.habit-card.mit-woche .habit-count{margin-right:var(--wb,70px)}
+  .ziel-karten .habit-card.mit-woche{grid-template-columns:28px minmax(0,1fr) auto 40px}
+  .ziel-karten .habit-card.mit-woche .wblock{position:static;grid-column:3;grid-row:1 / span 3}
+  .ziel-karten .habit-card.mit-woche .z-haken{grid-column:4}
+  .ziel-karten .habit-card.mit-woche .habit-top,.ziel-karten .habit-card.mit-woche .habit-count{margin-right:0}
+  .ziel-karten .habit-card.mit-woche .erf{display:none}
+  /* Neben dem Block zeigt die Plakette nur den Haken, sonst wird der Name abgeschnitten */
+  .habit-card.mit-woche .fertig-pill{font-size:0;gap:0;padding:4px 6px}
+  .ziel-karten .habit-card.mit-woche.fertig .habit-name{padding-right:34px}
+  /* Zugeklapptes Ziel: was diese Woche noch offen ist */
+  .ziel-woche{
+    position:relative;z-index:1;display:grid;grid-template-rows:1fr;
+    transition:grid-template-rows var(--dur) var(--ease),opacity var(--dur-fast) var(--ease);
+  }
+  .ziel-woche[hidden]{display:none}
+  .ziel-woche > div{overflow:hidden;min-height:0}
+  .ziel-woche span{display:block;margin:0 12px 12px;padding:9px 11px;border-radius:10px;background:rgba(255,255,255,.05);font-size:13px;font-weight:650}
+  .ziel-woche.ok span{color:var(--good);background:rgba(62,207,142,.1)}
+  .ziel.offen .ziel-woche{grid-template-rows:0fr;opacity:0}
+  .heute-zeile.ohne-ring .hr-mini{display:none}
+  body.no-anim .wblock,body.no-anim .wblock b,body.no-anim .ziel-woche{transition:none !important}
+  @media (prefers-reduced-motion:reduce){ .wblock,.wblock b,.ziel-woche{transition:none !important} }
+  /* <<< WOCHENZIELE */
   /* ---------- Ein neu angelegtes Loops meldet sich ----------
      Die Karte waechst kurz ueber ihre Groesse hinaus und faellt zurueck,
      dazu laeuft ein Ring in ihrer eigenen Farbe einmal nach aussen.
@@ -862,6 +1024,9 @@
   .jr-knopf b{font-size:14px}
   .jr-knopf small{color:var(--muted);font-size:12px;font-weight:600}
   .jr-knopf i{font-style:normal;font-size:20px;color:var(--muted)}
+  /* JAHRESRUECKBLICK: zweiter Knopf, dicht unter den Jahresringen */
+  .jr-knopf + .rb-knopf{margin-top:-6px}
+  .rb-knopf > svg{width:32px;height:32px;flex:none;padding:3px;color:var(--accent)}
 
   .jr-wrap{padding:14px 26px 40px;max-width:1040px}
   /* Wie im Loop-Kalender: "Monat | Jahr" links, der Knopf rechts */
@@ -893,6 +1058,24 @@
   .jr-t.heute{box-shadow:0 0 0 1.5px var(--today)}
   .jr-t.zukunft{cursor:default}
   .jr-t.zukunft::before{content:"";width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,.16)}
+
+  /* Uebersicht: das ganze Jahr in einem Raster, Spalte = Monat, Zeile = Tag.
+     Die Zeilenhoehe richtet sich nach dem Bildschirm, damit moeglichst alles
+     ohne Scrollen sichtbar ist. */
+  .jr-alles{
+    display:grid;grid-template-columns:15px repeat(12,minmax(0,1fr));grid-template-rows:22px;
+    grid-auto-rows:clamp(15px, calc((100vh - 310px) / 31), 18px);
+    align-items:center;justify-items:center;max-width:560px;
+  }
+  .jr-alles .jr-mname{margin:0;padding:3px 0;text-align:center;font-size:9.5px;color:var(--muted)}
+  .jr-alles .jr-mname.jetzt{color:var(--accent)}
+  .jr-alles u{justify-self:end;text-decoration:none;font-size:8.5px;line-height:1;color:var(--muted);opacity:.75}
+  .jr-k{position:relative;display:flex;width:14px;height:14px;border-radius:50%}
+  .jr-k .jr-svg{width:14px;height:14px}
+  .jr-k .jr-kern{width:6px;height:6px;margin:-3px 0 0 -3px}
+  .jr-k.heute{box-shadow:0 0 0 1.5px var(--today)}
+  .jr-punkt{width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,.16)}
+  .jr-wrap.intro .jr-k{animation:jrAuf 420ms var(--ease) both;animation-delay:calc(var(--m) * 40ms + 100ms)}
 
   /* Monat: grosse Ringe mit Tageszahl */
   .jr-mkarte{max-width:560px;touch-action:pan-y}
@@ -997,7 +1180,7 @@
   @media (max-width:720px){
     .jr-wrap{padding:12px 14px 120px}
     .jr-jahr{grid-template-columns:1fr 1fr;gap:10px}
-    /* Am Handy fuehrt der Zurueck-Pfeil oben zum Loop zurueck */
+    /* Am Handy fuehrt der Zurueck-Pfeil oben in die Statistik zurueck */
     .jr-oben .skip-btn{display:none}
     .jr-knopf{max-width:none}
   }
@@ -1839,7 +2022,6 @@
     /* Erst hier ist die Liste die Uebersicht -- der Start-Reiter. Nur dort
        gehoert der Mini-Verlauf hin. */
     .trail{display:flex}
-    .wk-text{display:none}
 
     /* Beim Hereingleiten steht eine Ansicht kurz seitlich versetzt und ragt
        dabei ueber den Rand. "clip" schneidet das ab, ohne -- anders als
@@ -1954,60 +2136,85 @@
      und Farbverlauf wie die Loop-Karten, damit nichts wie ein Fremdkoerper
      wirkt. Ausbauen: diesen Block, die HTML-Bloecke ">>> ZIELE", den
      Skript-Block ">>> ZIELE" und die Einzelzeilen mit "ZIELE" entfernen. */
+  /* Aufgebaut wie eine Loop-Karte. Die angedeutete Stapelkante darunter sagt,
+     dass hier Loops drinstecken. */
   .ziel{
-    position:relative;margin-bottom:10px;border:1px solid var(--line);border-radius:var(--r-m);
-    background:var(--panel-2);box-shadow:var(--card-shadow);
+    --stapel:0 5px 0 -3px color-mix(in srgb,var(--hc) 34%,var(--panel-2)),0 9px 0 -6px color-mix(in srgb,var(--hc) 18%,var(--panel-2));
+    position:relative;margin-bottom:16px;border:1px solid var(--line);border-radius:var(--r-m);
+    background:color-mix(in srgb, var(--panel-2) 55%, transparent);box-shadow:var(--card-shadow),var(--stapel);
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;   /* Halten = Verschieben */
   }
   .ziel::before{
     content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-    background:linear-gradient(100deg, var(--hc) 0%, transparent 70%);opacity:.17;
+    background:linear-gradient(100deg, var(--hc) 0%, transparent 64%);opacity:.13;
   }
   .ziel.intro{animation:viewIn var(--dur) var(--ease) both;animation-delay:var(--d,0ms)}
   .ziel.fertig{
     border-color:color-mix(in srgb, var(--hc) 58%, var(--line));
     box-shadow:0 0 0 1px color-mix(in srgb, var(--hc) 26%, transparent),
-               0 6px 20px color-mix(in srgb, var(--hc) 16%, transparent);
+               0 6px 20px color-mix(in srgb, var(--hc) 16%, transparent),var(--stapel);
   }
+  .ziel.dragging{opacity:.6;transform:scale(.97) rotate(-.6deg);cursor:grabbing;box-shadow:0 12px 28px rgba(0,0,0,.5);z-index:5}
+  .ziel.drag-over-top{box-shadow:inset 0 3px 0 var(--hc),var(--card-shadow)}
+  .ziel.drag-over-bottom{box-shadow:inset 0 -3px 0 var(--hc),var(--card-shadow)}
   .ziel-kopf{
     position:relative;z-index:1;display:flex;align-items:center;gap:9px;width:100%;
     padding:12px 12px 0;border:0;background:none;color:var(--text);text-align:left;
     cursor:pointer;-webkit-tap-highlight-color:transparent;
   }
-  .ziel-name{flex:1;min-width:0;font-weight:700;font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ziel-name{flex:1;min-width:0;font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ziel-pille:empty{display:none}
-  .ziel-wert{flex:none;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .ziel-wert small{font-size:13px;color:var(--muted);font-weight:700;margin-left:1px}
+  .ziel-marke{flex:none;font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
+  .ziel.fertig .ziel-marke{display:none}   /* dort steht schon "Geschafft" */
+  .ziel-zeile{position:relative;z-index:1;margin:8px 12px 0;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+  .ziel-zeile [data-zahl],.ziel-zeile [data-erfuellt]{display:inline-block}
   .ziel-pfeil{flex:none;color:var(--muted);font-size:20px;line-height:1;transition:transform var(--dur) var(--ease)}
   .ziel.offen .ziel-pfeil{transform:rotate(90deg)}
   /* Balken mit Strich "so weit solltest du heute sein" */
-  .ziel-leiste{position:relative;z-index:1;margin:10px 12px 0}
-  .ziel-leiste .bar{margin:0;height:8px}
+  .ziel-leiste{position:relative;z-index:1;margin:6px 12px 0}
+  .ziel-leiste .bar{margin:0;height:7px}
   .ziel-strich{
     position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:2px;
     background:var(--today);opacity:.8;pointer-events:none;
   }
-  /* Die letzten 7 Tage als Ringe */
-  .ziel-ringe{position:relative;z-index:1;display:flex;align-items:flex-start;gap:5px;padding:10px 12px 12px}
-  .zr-tag{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);font-size:9.5px;font-weight:700}
+  /* Die laufende Woche, Montag bis Sonntag, als kleine Ringe */
+  .ziel-ringe{position:relative;z-index:1;display:flex;align-items:flex-start;gap:8px;padding:9px 12px 11px}
+  .zr-tag{display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);font-size:9px;font-weight:700}
   .zr-tag.heute{color:var(--text)}
-  .zring{display:block;width:24px;height:24px}
-  .zring circle{fill:none;stroke-width:3.8}
+  /* Gebaut wie der Heute-Ring: schmaler Ring, voller Tag ohne Luecken, die
+     Mitte mit den Tagesfarben und Haken */
+  .zring{display:block;width:20px;height:20px}
+  .zring circle{fill:none;stroke-width:3}
   .zring .zr-spur{stroke:rgba(255,255,255,.1)}
-  .zring .zr-leer{stroke:rgba(255,255,255,.1);stroke-width:1.4;stroke-dasharray:2 3}
-  /* Voller Tag: die Mitte traegt die Farben des Rings in Bewegung */
-  .zr-bild{position:relative;display:block;width:24px;height:24px}
-  .zr-kern{position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;overflow:hidden;isolation:isolate}
+  .zring .zr-leer{stroke:rgba(255,255,255,.1);stroke-width:1.6;stroke-dasharray:2 3}
+  .zring .zr-an{transition:stroke-dasharray 420ms var(--ease)}
+  .zr-bild{position:relative;display:block;width:20px;height:20px}
+  .zr-kern{
+    position:absolute;inset:22%;border-radius:50%;overflow:hidden;isolation:isolate;
+    display:flex;align-items:center;justify-content:center;color:var(--tinte,#0f1115);
+    opacity:0;transform:scale(.35);transition:opacity 220ms var(--ease),transform 300ms var(--ease);
+  }
   .zr-kern::before{content:"";position:absolute;inset:-28%;background:conic-gradient(at 40% 58%, var(--verlauf));animation:zrFliesst 6s linear infinite;animation-delay:calc(var(--d,0) * -.45s)}
-  .zr-kern::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 32% 26%, rgba(255,255,255,.34), transparent 62%)}
+  .zr-kern svg{position:relative;width:64%;height:64%}
+  .zr-bild.zu .zr-kern{
+    opacity:1;transform:none;
+    transition:opacity 260ms var(--ease) 300ms,transform 520ms var(--feder) 300ms;
+  }
+  .zr-bild:not(.zu) .zr-kern::before{animation-play-state:paused}
   @keyframes zrFliesst{to{transform:rotate(1turn)}}
-  body.no-anim .zr-kern::before{animation:none !important}
-  @media (prefers-reduced-motion:reduce){ .zr-kern::before{animation:none !important} }
-  .zr-tag.vor{opacity:.75}
-  .zr-tag.vor .zring .zr-leer{stroke:rgba(255,255,255,.24)}
-  .ziel.intro .zring .zr-an{animation:zrFuellt 620ms var(--ease) both;animation-delay:calc(var(--i,0) * 22ms + 220ms)}
-  .zring .zr-an.neu{animation:zrFuellt 900ms cubic-bezier(.25,.5,.4,1) both}
+  .zr-tag.vor,.zr-tag.kommt{opacity:.75}
+  .zr-tag.vor .zring .zr-leer,.zr-tag.kommt .zring .zr-leer{stroke:rgba(255,255,255,.24)}
+  .zr-tag.heute::after{content:"";width:14px;height:2px;border-radius:2px;background:var(--text)}
+  /* "backwards": nach dem Einlauf gilt wieder der eigene Stand, sonst liesse sich nichts mehr wegnehmen */
+  .ziel.intro .zring .zr-an{animation:zrFuellt 620ms var(--ease) backwards;animation-delay:calc(var(--i,0) * 22ms + 220ms)}
+  .zring .zr-an.neu{animation:zrFuellt 700ms cubic-bezier(.25,.5,.4,1) backwards}
   @keyframes zrFuellt{from{stroke-dasharray:0 100}}
-  .ziel-heute{margin-left:auto;align-self:center;color:var(--muted);font-size:12px;font-weight:700;white-space:nowrap}
+  body.no-anim .zr-kern::before,body.no-anim .zring .zr-an{animation:none !important}
+  body.no-anim .zring .zr-an,body.no-anim .zr-kern{transition:none !important}
+  @media (prefers-reduced-motion:reduce){
+    .zr-kern::before,.zring .zr-an{animation:none !important}
+    .zring .zr-an,.zr-kern{transition:none !important}
+  }
   /* Aufklappen: die Hoehe laeuft ueber grid-template-rows mit */
   .ziel-inhalt{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--dur) var(--ease)}
   .ziel.offen .ziel-inhalt{grid-template-rows:1fr}
@@ -2046,9 +2253,6 @@
   .ziel-karten .habit-card.fertig .habit-name{padding-right:96px}
   .ziel-karten .fertig-pill{grid-column:2;grid-row:1;justify-self:end;z-index:1}
   .ziel-karten .habit-count{grid-column:2;grid-row:2;margin:1px 0 0}
-  .ziel-karten .wk-text{display:inline}
-  /* Mit Wochen-Stand wird die Zeile zu lang: dann faellt "erfuellt" weg. */
-  .ziel-karten .habit-count:has(.wk-text) .erf{display:none}
   .ziel-karten .bar{grid-column:2;grid-row:3;height:4px;margin-top:7px}
   .ziel-karten .trail{display:none}
   /* Kreis rechts: heute abhaken, ohne den Kalender zu oeffnen. Die Trefferflaeche
@@ -2097,23 +2301,6 @@
     color:var(--muted);font-size:12.5px;font-weight:700;cursor:pointer;
   }
   .ziel-bearbeiten:hover{color:var(--text)}
-  /* Zaehl-Ziel */
-  .ziel-zaehl{position:relative;z-index:1;display:flex;align-items:center;gap:10px;padding:10px 12px 12px}
-  .ziel-plus{
-    position:relative;min-width:58px;height:34px;padding:0 16px;border-radius:var(--r-rund);
-    border:1px solid color-mix(in srgb, var(--hc) 55%, transparent);
-    background:color-mix(in srgb, var(--hc) 26%, transparent);
-    color:var(--text);font-size:14px;font-weight:800;cursor:pointer;transition:transform .08s ease;
-  }
-  .ziel-plus:active{transform:scale(.93)}
-  .ziel-plus::after{
-    content:"";position:absolute;inset:-1px;border-radius:inherit;border:2px solid var(--hc);
-    opacity:0;pointer-events:none;
-  }
-  .ziel-plus.blitz::after{animation:zielBlitz 700ms cubic-bezier(.25,.5,.4,1) both}
-  @keyframes zielBlitz{from{opacity:.95;transform:scale(1)}to{opacity:0;transform:scale(1.4,1.75)}}
-  .ziel-zuletzt{color:var(--muted);font-size:12px}
-  .ziel-minus{margin-left:auto;padding:6px;border:0;background:none;color:var(--muted);font-size:12px;font-weight:700;cursor:pointer}
   /* Auswahl "Was moechtest du anlegen?" und das Ziel-Formular */
   .wahl{
     display:block;width:100%;margin-bottom:9px;padding:13px 14px;text-align:left;cursor:pointer;
@@ -2157,14 +2344,16 @@
   </div>
 
   <aside class="sidebar">
+    <div class="hr-hauch" id="hrHauch" aria-hidden="true"></div><!-- HEUTE-RING: Tagesfarben -->
     <div class="brand">
       <h1 id="brandWort">Yearloop</h1>
       <p>Ein Jahr. Deine Gewohnheiten. Sichtbar.</p>
     </div>
     <!-- Statt einer Bedienleiste eine Aussage: Die Zeile sagt, wie der Tag
-         steht, und ist gleichzeitig der Weg in den Schnellmodus. Das Jahr
+         steht, und ist gleichzeitig der Weg zum Abhaken (HEUTE-RING). Das Jahr
          wechselt man in den Einstellungen -- fünfmal im Jahr, nicht täglich. -->
     <button class="heute-zeile" id="quickBtn">
+      <span class="hr-mini" id="hrMini" aria-hidden="true"></span><!-- HEUTE-RING -->
       <span class="heute-wort">Heute</span>
       <span class="heute-stand" id="heuteStand"></span>
       <span class="heute-pfeil">›</span>
@@ -2340,9 +2529,8 @@
     <div class="modal">
       <div class="sheet-grab"></div>
       <h3>Was möchtest du anlegen?</h3>
-      <button class="wahl" type="button" data-wahl="loop"><b>Gewohnheit</b><span>Etwas, das du regelmäßig tust</span></button>
-      <button class="wahl" type="button" data-wahl="aufbau"><b>Aufbau-Ziel</b><span>Bündelt Gewohnheiten, z. B. „Breiter werden“</span></button>
-      <button class="wahl" type="button" data-wahl="zaehl"><b>Zähl-Ziel</b><span>Zählt hoch, z. B. 30 Läufe über 15 km</span></button>
+      <button class="wahl" type="button" data-wahl="loop"><b>Loop</b><span>Etwas, das du regelmäßig tust</span></button>
+      <button class="wahl" type="button" data-wahl="aufbau"><b>Ziel</b><span>Bündelt Loops, z. B. „Breiter werden“</span></button>
     </div>
   </div>
   <div class="overlay" id="zielOverlay">
@@ -2350,8 +2538,7 @@
       <div class="sheet-grab"></div>
       <h3 id="zielTitel">Neues Ziel</h3>
       <div class="field"><label for="zName">Name</label><input type="text" id="zName" maxlength="40"></div>
-      <div class="field" id="zSollFeld"><label for="zSoll">Wie viele Male in diesem Jahr?</label><input type="number" id="zSoll" min="1" max="999" inputmode="numeric"></div>
-      <div class="field" id="zLoopsFeld"><label>Welche Gewohnheiten gehören dazu?</label><div class="z-chips" id="zLoops"></div></div>
+      <div class="field" id="zLoopsFeld"><label>Welche Loops gehören dazu?</label><div class="z-chips" id="zLoops"></div></div>
       <div class="field"><label>Symbol</label><div class="z-icons" id="zIcons"></div></div>
       <div class="field"><label>Farbe</label><div class="swatches" id="zFarben"></div></div>
       <div class="modal-actions">
@@ -2434,7 +2621,7 @@
         <div class="opt-row">
           <div>
             <div class="opt-title">Ziele anzeigen</div>
-            <div class="opt-sub">Aufbau- und Zähl-Ziele auf der Startseite. Ausgeschaltet sieht die App aus wie ohne Ziele — sie bleiben gespeichert</div>
+            <div class="opt-sub">Ziele bündeln deine Loops auf der Startseite. Ausgeschaltet sieht die App aus wie ohne Ziele — sie bleiben gespeichert</div>
           </div>
           <button class="switch" id="zieleSwitch" role="switch" aria-checked="true"><span></span></button>
         </div>
@@ -2480,6 +2667,20 @@
       </div>
     </div>
   </div>
+
+  <!-- >>> HEUTE-RING: Abhakblatt fuer heute -->
+  <div class="overlay" id="hrOverlay">
+    <div class="modal hr-blatt" role="dialog" aria-labelledby="hrTitel">
+      <div class="hr-hauch" id="hrBlattHauch" aria-hidden="true"></div>
+      <div class="sheet-grab"></div>
+      <h3 id="hrTitel">Heute</h3>
+      <div id="hrRing" class="hr-gross"></div>
+      <button class="btn hr-alle" id="hrAlle" type="button"></button>
+      <div id="hrListe"></div>
+      <button class="btn hr-fertig" id="hrFertig" type="button">Fertig</button>
+    </div>
+  </div>
+  <!-- <<< HEUTE-RING -->
 
   <div id="toast"></div>
 
@@ -2803,6 +3004,26 @@
   function zielAusWoche(proWoche, plan){
     const w = wochenTage(plan);
     return Math.max(1, Math.round(Math.min(proWoche, w) * plannedDaysInYear(plan) / w));
+  }
+  // Wochen-Ziel schon VOR diesem Tag erreicht? Dann fehlt an dem Tag nichts.
+  function wocheSchonVoll(h, d, start){
+    if(!h.perWeek || d.getFullYear() !== h.year) return false;
+    const ab = start || startTag(h), montag = d.getDate() - wdMon(d);
+    let vorher = 0, moeglich = 0;
+    for(let i=0;i<7;i++){
+      const x = new Date(d.getFullYear(), d.getMonth(), montag+i);
+      if(x.getFullYear() !== h.year || x < ab || !countsForStreak(h, x)) continue;
+      moeglich++;
+      if(x < d && (h.days||{})[keyOf(x)]) vorher++;
+    }
+    const soll = Math.min(h.perWeek, moeglich);
+    return soll > 0 && vorher >= soll;
+  }
+  // Steht der Loop an diesem Tag an? Fuer "Heute" und die Tagesringe. Ein Haken
+  // ueber das Wochenpensum hinaus zaehlt mit, ein fehlender dann nicht mehr.
+  function faellig(h, d, start){
+    if(!countsForStreak(h, d)) return false;
+    return !!(h.days||{})[keyOf(d)] || !wocheSchonVoll(h, d, start);
   }
   // Stand der laufenden Woche (Montag bis Sonntag): wie viele Tage sind schon
   // erfuellt, wie viele muessen es sein. Waren in der Woche Tage ausgenommen
@@ -3198,29 +3419,32 @@
     // heutige Tag sonst in einen Loop dieses Jahres geschrieben, wo er im
     // Kalender nirgends erscheint, aber mitgezählt wird.
     if(currentYear !== t.getFullYear()) return { geplant:0, erledigt:0, fremdesJahr:true };
-    let geplant = 0, erledigt = 0;
+    let geplant = 0, erledigt = 0, frei = 0;   // frei: Woche schon geschafft
     habitsOfYear(currentYear).forEach(h=>{
       if(!countsForStreak(h, t)) return;
+      if(!faellig(h, t)){ frei++; return; }
       geplant++;
       if((h.days||{})[keyOf(t)]) erledigt++;
     });
-    return { geplant: geplant, erledigt: erledigt };
+    return { geplant: geplant, erledigt: erledigt, frei: frei };
   }
   function zeichneHeuteZeile(){
     const el = document.getElementById("heuteStand");
     const zeile = document.getElementById("quickBtn");
     if(!el || !zeile) return;
     const z = heuteStandZahlen();
-    zeile.classList.toggle("leer", z.geplant === 0);
-    zeile.classList.toggle("fertig", z.geplant > 0 && z.erledigt === z.geplant);
+    zeile.classList.toggle("leer", z.geplant === 0 && !z.frei);
+    zeile.classList.toggle("ohne-ring", z.geplant === 0);
+    zeile.classList.toggle("fertig", z.geplant > 0 ? z.erledigt === z.geplant : z.frei > 0);
     if(z.geplant === 0){
-      el.textContent = z.fremdesJahr ? "gilt nur im Jahr "+heute().getFullYear() : "steht nichts an";
+      el.textContent = z.fremdesJahr ? "gilt nur im Jahr "+heute().getFullYear() : (z.frei ? "Woche geschafft" : "steht nichts an");
     }else if(z.erledigt === z.geplant){
       // Gruen ist hier erlaubt: Das ist ein Zustand, kein Messwert.
       el.textContent = "alles erledigt";
     }else{
       el.textContent = z.erledigt+" von "+z.geplant+" erledigt";
     }
+    heuteRingZeichnen();   // HEUTE-RING
   }
 
   // ---------- Rendering ----------
@@ -3233,7 +3457,8 @@
     const list = document.getElementById("habitList");
     // FLIP "First": Positionen der bestehenden Karten vor dem Neuaufbau merken
     const prevRects = {};
-    list.querySelectorAll(":scope > .habit-card").forEach(c=>{ prevRects[c.dataset.id] = c.getBoundingClientRect(); });
+    const platzName = (c)=>c.dataset.id || "ziel:"+c.dataset.ziel;
+    list.querySelectorAll(":scope > .habit-card, :scope > .ziel").forEach(c=>{ prevRects[platzName(c)] = c.getBoundingClientRect(); });
 
     zeichneHeuteZeile();
     list.innerHTML = "";
@@ -3285,6 +3510,7 @@
         '<div class="bar"><span data-pct="'+pct+'" style="transform:scaleX('+(intro?0:pct/100)+');'+gradientStyle(h.color)+'"></span></div>'+
         trailHTML(h)+
         '<span class="habit-pick">'+ICONS.check+'</span>';
+      wochenBlock(card, h);
       // Im Schnellmodus: heute nicht eingeplante Habits sind nicht auswählbar
       if(quickMode){
         card.style.setProperty("--pd", (idx*45)+"ms");
@@ -3339,8 +3565,8 @@
         ringeOffen = false;   // JAHRESRINGE: ein angetippter Loop zeigt sich selbst
         selectedId=h.id; mobileDetail=true; renderAll();
       });
-      attachDragHandlers(card, h.id);
-      attachTouchDragHandlers(card, h.id);
+      attachDragHandlers(card);
+      attachTouchDragHandlers(card);
       return card;
     };
     habits.forEach((h,idx)=>list.appendChild(karteBauen(h, idx)));
@@ -3358,8 +3584,8 @@
 
     // FLIP "Last/Invert/Play": neue Karten optisch an ihre alte Position zurückversetzen
     // und dann weich zur echten Position animieren, statt hart zu springen.
-    list.querySelectorAll(":scope > .habit-card").forEach(c=>{
-      const prev = prevRects[c.dataset.id];
+    list.querySelectorAll(":scope > .habit-card, :scope > .ziel").forEach(c=>{
+      const prev = prevRects[platzName(c)];
       if(!prev) return;
       const now = c.getBoundingClientRect();
       const dy = prev.top - now.top;
@@ -3443,22 +3669,29 @@
   // Karte aktualisiert und der andere die ganze Liste neu baut.
   const frischeLoops = new Set();
 
-  // Wochen-Anzeige rechts neben den Tagespunkten: so viele Punkte, wie pro Woche
-  // verlangt sind, gefuellt = diese Woche geschafft. Ist die Woche voll, werden
-  // sie gruen und tragen einen Haken. Nur Loops mit Wochen-Ziel haben sie.
-  function wochenMeter(ws){
-    let punkte = "";
-    for(let i=0;i<ws.soll;i++) punkte += '<b class="'+(i<ws.erledigt ? "an" : "")+'"></b>';
-    return '<span class="wmeter'+(ws.geschafft ? " fertig" : "")+'" title="Diese Woche: '+ws.erledigt+' von '+ws.soll+'">'+
-           '<em>Woche</em>'+punkte+(ws.geschafft ? '<u>'+ICONS.check+'</u>' : '')+'</span>';
-  }
-  // Untertitel der Karte. Am Mac, wo die Punktezeile fehlt, steht die Woche als
-  // kurzer Zusatz hier (am Handy blendet das CSS ihn aus).
+  // Untertitel der Karte.
   function countHtml(h, done, target, pct, streak){
-    const ws = wochenStand(h);
     return done+' von '+target+'<span class="erf"> erfüllt</span> · '+pct+'%'+
-      (ws ? '<span class="wk-text"> · Woche '+ws.erledigt+'/'+ws.soll+'</span>' : '')+
       (streak>0 ? '<span class="streak-mini">'+flameHTML(streak,15)+streak+'</span>' : '');
+  }
+  // Wochenpunkte als eigener Block rechts. Wird nur umgestellt, nicht neu gebaut,
+  // damit sich die Punkte weich fuellen und leeren.
+  function wochenBlock(card, h){
+    const ws = wochenStand(h);
+    let b = card.querySelector(".wblock");
+    card.classList.toggle("mit-woche", !!ws);
+    if(!ws){ if(b) b.remove(); return; }
+    if(!b){ b = document.createElement("span"); b.className = "wblock"; card.appendChild(b); }
+    if(b.dataset.n !== String(ws.soll)){
+      b.dataset.n = ws.soll;
+      b.innerHTML = "<small></small><span>"+"<b></b>".repeat(ws.soll)+"</span>";
+      card.style.setProperty("--wb", (Math.max(74, ws.soll>5 ? 11*ws.soll+15 : 13*ws.soll+14)+8)+"px");
+    }
+    b.classList.toggle("viele", ws.soll>5);
+    b.classList.toggle("ok", ws.geschafft);
+    b.title = "Diese Woche: "+ws.erledigt+" von "+ws.soll;
+    b.firstChild.textContent = ws.geschafft ? "Woche ✓" : "Woche";
+    b.querySelectorAll("b").forEach((p,i)=>p.classList.toggle("an", i<ws.erledigt));
   }
   function trailHTML(h){
     const t = heute();
@@ -3486,8 +3719,6 @@
       out += '<i class="'+cls+'" style="--i:'+(TRAIL_TAGE-1-i)+'">'+
              (cls.indexOf("t-done") >= 0 ? TORTE : "")+'</i>';
     }
-    const ws = wochenStand(h);
-    if(ws) out += wochenMeter(ws);
     return out+'</div>';
   }
 
@@ -3515,81 +3746,126 @@
   }
 
   // ---------- Drag & Drop (Reihenfolge in der Sidebar) ----------
-  let draggedId = null;
-  function attachDragHandlers(card, id){
-    card.addEventListener("dragstart", (e)=>{
-      draggedId = id;
-      card.classList.add("dragging");
-      e.dataTransfer.effectAllowed = "move";
-    });
-    card.addEventListener("dragend", ()=>{
-      card.classList.remove("dragging");
-      draggedId = null;
-      document.querySelectorAll(".habit-card").forEach(c=>c.classList.remove("drag-over-top","drag-over-bottom"));
-    });
-    card.addEventListener("dragover", (e)=>{
-      if(!draggedId || draggedId===id) return;
-      e.preventDefault();
-      const rect = card.getBoundingClientRect();
-      const before = (e.clientY - rect.top) < rect.height/2;
-      card.classList.toggle("drag-over-top", before);
-      card.classList.toggle("drag-over-bottom", !before);
-    });
-    card.addEventListener("dragleave", ()=>{
-      card.classList.remove("drag-over-top","drag-over-bottom");
-    });
-    card.addEventListener("drop", (e)=>{
-      e.preventDefault();
-      card.classList.remove("drag-over-top","drag-over-bottom");
-      if(!draggedId || draggedId===id) return;
-      const rect = card.getBoundingClientRect();
-      const before = (e.clientY - rect.top) < rect.height/2;
-      reorderHabit(draggedId, id, before);
-    });
+  // Verschoben werden freie Loops und ganze Ziele, beides bunt gemischt. Die
+  // Zeilen IN einem Ziel lassen sich nur untereinander umsortieren.
+  let gezogen = null;   // das Element, das gerade am Finger bzw. an der Maus haengt
+  // Welches Element ist gemeint, wenn "quelle" ueber "el" liegt? null = hier nicht.
+  function ablage(el, quelle){
+    if(!el) return null;
+    const drin = quelle.closest(".ziel-karten");
+    let z;
+    if(drin){
+      z = el.closest(".habit-card");
+      if(z && z.closest(".ziel-karten") !== drin) z = null;
+    }else{
+      z = el.closest("#habitList .ziel") || el.closest("#habitList .habit-card");
+    }
+    return z && z !== quelle ? z : null;
   }
-  function reorderHabit(draggedId, targetId, before){
-    const list = habitsOfYear(currentYear).filter(h=>h.id!==draggedId);
-    const dragged = getHabit(draggedId);
-    const targetIdx = list.findIndex(h=>h.id===targetId);
-    const insertAt = before ? targetIdx : targetIdx+1;
-    list.splice(insertAt, 0, dragged);
-    list.forEach((h,idx)=>{ h.order = idx; });
+  function markenWeg(){
+    document.querySelectorAll("#habitList .drag-over-top,#habitList .drag-over-bottom")
+      .forEach(c=>c.classList.remove("drag-over-top","drag-over-bottom"));
+  }
+  // Zeigt die Einfuegekante und sagt, ob davor eingefuegt wird
+  function markiere(z, y){
+    markenWeg();
+    const rect = z.getBoundingClientRect();
+    const davor = (y - rect.top) < rect.height/2;
+    z.classList.add(davor ? "drag-over-top" : "drag-over-bottom");
+    return davor;
+  }
+  // Die Reihenfolge der Loops folgt danach dem, was in der Liste steht: von oben
+  // nach unten, die Loops eines Ziels an dessen Stelle. Ein Ziel merkt sich den
+  // Platz knapp vor seinem ersten Loop.
+  function ablegen(quelle, bei, davor){
+    gezogen = null;
+    const liste = document.getElementById("habitList");
+    const um = (arr)=>{   // quelle herausnehmen und bei "bei" wieder einsetzen
+      if(arr.indexOf(quelle) < 0) return arr;
+      const rest = arr.filter(x=>x!==quelle);
+      rest.splice(rest.indexOf(bei) + (davor ? 0 : 1), 0, quelle);
+      return rest;
+    };
+    let n = 0;
+    const fertig = new Set();
+    const setze = (el)=>{
+      const h = getHabit(el.dataset.id);
+      if(h && !fertig.has(h.id)){ fertig.add(h.id); h.order = n++; }
+    };
+    um([...liste.querySelectorAll(":scope > .ziel, :scope > .habit-card")]).forEach(el=>{
+      if(!el.classList.contains("ziel")){ setze(el); return; }
+      const z = getZiel(el.dataset.ziel);
+      if(z) z.order = n - .5;
+      um([...el.querySelectorAll(".ziel-karten > .habit-card")]).forEach(setze);
+    });
     save();
     renderSidebar();
+  }
+
+  function attachDragHandlers(el){
+    el.addEventListener("dragstart", (e)=>{
+      if(e.target !== el) return;   // eine Zeile im Ziel zieht nicht das ganze Ziel mit
+      gezogen = el;
+      el.classList.add("dragging");
+      e.dataTransfer.effectAllowed = "move";
+    });
+    el.addEventListener("dragend", (e)=>{
+      if(e.target !== el) return;
+      el.classList.remove("dragging");
+      gezogen = null;
+      markenWeg();
+    });
+    el.addEventListener("dragover", (e)=>{
+      if(!gezogen || ablage(e.target, gezogen) !== el) return;
+      e.preventDefault();
+      markiere(el, e.clientY);
+    });
+    el.addEventListener("dragleave", (e)=>{
+      if(!el.contains(e.relatedTarget)) el.classList.remove("drag-over-top","drag-over-bottom");
+    });
+    el.addEventListener("drop", (e)=>{
+      if(!gezogen || ablage(e.target, gezogen) !== el) return;
+      e.preventDefault();
+      const davor = markiere(el, e.clientY);
+      markenWeg();
+      ablegen(gezogen, el, davor);
+    });
   }
 
   // ---------- Touch-Ziehen (Reihenfolge am Handy) ----------
   // Natives HTML5-Drag&Drop (oben) lief bisher nur mit der Maus -- Touch loest
   // dessen Ereignisse grundsaetzlich nicht aus. Eigene, kleine Fassung mit
-  // denselben Endpunkten (reorderHabit) und denselben Zustandsklassen wie beim
+  // denselben Endpunkten (ablegen) und denselben Zustandsklassen wie beim
   // Maus-Ziehen, damit es sich gleich anfuehlt. Antippen und halten wie beim
   // Umsortieren von Symbolen auf dem Home-Bildschirm: Ein kurzer Druck bleibt
   // ein Antippen (oeffnet den Loop), erst nach der Wartezeit hebt sich die
   // Karte spuerbar ab.
   const TOUCH_HALTEN_MS = 420;
   const TOUCH_SCHWELLE = 10;
-  function attachTouchDragHandlers(card, id){
+  function attachTouchDragHandlers(el){
     let halten = null, ziehtGerade = false;
     let startX = 0, startY = 0;
-    let zielKarte = null, davor = true;
+    let bei = null, davor = true;
 
     function abbrechen(){ clearTimeout(halten); halten = null; }
     function aufraeumen(){
-      card.classList.remove("dragging");
-      document.querySelectorAll(".habit-card").forEach(c=>c.classList.remove("drag-over-top","drag-over-bottom"));
-      ziehtGerade = false; zielKarte = null; abbrechen();
+      el.classList.remove("dragging");
+      markenWeg();
+      ziehtGerade = false; bei = null; abbrechen();
     }
 
-    card.addEventListener("touchstart", (e)=>{
+    el.addEventListener("touchstart", (e)=>{
       if(e.touches.length !== 1) return;
+      // Im aufgeklappten Teil eines Ziels melden sich die Zeilen selbst
+      if(el.classList.contains("ziel") && e.target.closest(".ziel-inhalt")) return;
       startX = e.touches[0].clientX; startY = e.touches[0].clientY;
       halten = setTimeout(()=>{
         ziehtGerade = true;
-        card.classList.add("dragging");
+        el.classList.add("dragging");
       }, TOUCH_HALTEN_MS);
     }, {passive:true});
 
-    card.addEventListener("touchmove", (e)=>{
+    el.addEventListener("touchmove", (e)=>{
       const t = e.touches[0];
       if(!ziehtGerade){
         // Vor dem Auslösen zaehlt jede groessere Bewegung als Scrollen, nicht
@@ -3599,31 +3875,22 @@
         return;
       }
       e.preventDefault();
-      const el = document.elementFromPoint(t.clientX, t.clientY);
-      const ueber = el ? el.closest(".habit-card") : null;
-      document.querySelectorAll(".habit-card").forEach(c=>{ if(c!==card) c.classList.remove("drag-over-top","drag-over-bottom"); });
-      if(ueber && ueber!==card){
-        const rect = ueber.getBoundingClientRect();
-        davor = (t.clientY-rect.top) < rect.height/2;
-        ueber.classList.toggle("drag-over-top", davor);
-        ueber.classList.toggle("drag-over-bottom", !davor);
-        zielKarte = ueber;
-      }else{
-        zielKarte = null;
-      }
+      const ueber = ablage(document.elementFromPoint(t.clientX, t.clientY), el);
+      if(ueber){ davor = markiere(ueber, t.clientY); bei = ueber; }
+      else{ markenWeg(); bei = null; }
     }, {passive:false});
 
-    card.addEventListener("touchend", (e)=>{
+    el.addEventListener("touchend", (e)=>{
       if(ziehtGerade){
         // Verhindert, dass aus dem langen Druck zusaetzlich noch ein Klick
         // wird, der den Loop oeffnet -- ein Loslassen nach dem Ziehen soll
         // nur die neue Reihenfolge setzen, sonst nichts.
         e.preventDefault();
-        if(zielKarte) reorderHabit(id, zielKarte.dataset.id, davor);
+        if(bei) ablegen(el, bei, davor);
       }
       aufraeumen();
     });
-    card.addEventListener("touchcancel", aufraeumen);
+    el.addEventListener("touchcancel", aufraeumen);
   }
 
   // ---------- Gezielte Updates ohne kompletten Re-render ----------
@@ -3707,6 +3974,7 @@
 
     card.querySelector(".habit-count").innerHTML = countHtml(h, done, target, pct, streak);
     setBar(card.querySelector(".bar > span"), pct);
+    wochenBlock(card, h);
     if(card.querySelector(".z-haken")) zielHaken(card, h);   // ZIELE
     // Wird das Ziel erst jetzt erreicht (oder durch Zuruecknehmen wieder
     // verlassen), folgen Karte und Plakette sofort -- nicht erst beim naechsten
@@ -3798,6 +4066,10 @@
     viewSwitch.querySelectorAll("button").forEach(b=>b.classList.toggle("sel", b.dataset.view===view));
     positionSegThumb(viewSwitch);
 
+    // JAHRESRINGE: Sie oeffnen sich aus der Statistik; wer die Ansicht wechselt, verlaesst sie
+    if(view!=="stats") ringeOffen = false;
+    if(ringeOffen){ zeigeRinge(content); return; }
+
     if(view==="stats"){
       editBtn.style.display = statsScope==="all" ? "none" : "";
       printBtn.style.display = "none";
@@ -3807,8 +4079,6 @@
       renderStats(content, h);
       return;
     }
-
-    if(ringeOffen){ zeigeRinge(content); return; }   // JAHRESRINGE
 
     editBtn.style.display=""; printBtn.style.display="";
     title.innerHTML = habitTitleHtml(h, true);
@@ -3879,7 +4149,6 @@
         '<div class="skip-hint" id="skipHint">'+skipHintText(voll, skipKind)+'</div>'+
       '</div>';
 
-    if(calMode==="year") html += ringKnopfHtml();   // JAHRESRINGE
     html += (calMode==="year") ? buildYear(h) : (buildBand(h) + buildMonthPages(h, calMonth, wave));
 
     // Weder Legende noch Bedienhinweis: die Farben und die Felder erklären
@@ -4056,7 +4325,6 @@
     }));
 
     if(calMode==="year"){
-      verdrahteRingKnopf(content);   // JAHRESRINGE
       content.querySelectorAll(".ymonth").forEach(el=>el.addEventListener("click", ()=>{
         calMonth = parseInt(el.dataset.month, 10);
         calMode = "month";
@@ -4164,6 +4432,7 @@
           skipCalWave = true;
           renderMain();
           updateSidebarCard(h);
+          zeichneHeuteZeile();   // sonst zeigt "Heute" den alten Stand
           const serieDanach = currentStreak(h);
           if(serieDanach > serieVorher){
             playFlame(document.getElementById("streakFlame"),
@@ -4186,6 +4455,7 @@
         updateMainStats(h, brennt);
         pruefeZiel(h);   // auch beim Entfernen -- dann faellt das Merkmal weg
         updateSidebarCard(h);
+        zeichneHeuteZeile();   // sonst zeigt "Heute" den alten Stand
         updateBandCell(content, k, nowDone, h.color);
         lastClickedKey = { habitId:h.id, key:k };
       });
@@ -4396,7 +4666,8 @@
   // "JAHRESRINGE" entfernen.
   const RING_MODUS_KEY = "habitTracker.ringModus";
   let ringeOffen = false;
-  let ringModus = localStorage.getItem(RING_MODUS_KEY)==="month" ? "month" : "year";
+  let ringModus = ["month","all"].includes(localStorage.getItem(RING_MODUS_KEY))
+    ? localStorage.getItem(RING_MODUS_KEY) : "year";
   let ringMonat = null, ringMonatJahr = null;   // Monat der grossen Ringe
   let ringTag = null;                           // Tag, dessen Blatt offen ist
 
@@ -4408,7 +4679,7 @@
   // geplant und nicht ausgenommen ist.
   function ringStand(D, d){
     const k = keyOf(d);
-    const dran = D.hs.filter((h,i)=> d >= D.starts[i] && countsForStreak(h,d));
+    const dran = D.hs.filter((h,i)=> d >= D.starts[i] && faellig(h,d,D.starts[i]));
     const n = dran.filter(h=>(h.days||{})[k]).length;
     return { dran, n, zu: dran.length>0 && n===dran.length };
   }
@@ -4448,7 +4719,7 @@
     return ringDatumText(d)+": "+(st.dran.length ? st.n+" von "+st.dran.length+" erledigt" : "nichts geplant");
   }
 
-  // Knopf ueber der Jahresansicht; sein kleiner Ring zeigt den Stand von heute.
+  // Knopf in der Statistik unter "Alle Loops"; sein kleiner Ring zeigt den Stand von heute.
   function ringKnopfHtml(){
     const D = ringDaten(), t = heute();
     const d = currentYear===t.getFullYear() ? t : new Date(currentYear,11,31);
@@ -4477,7 +4748,7 @@
   let ringeNeu = false;          // Einlauf nur beim Oeffnen und Umschalten
 
   function zeigeRinge(content){
-    const h = getHabit(selectedId), D = ringDaten(), t = heute();
+    const D = ringDaten(), t = heute();
     if(ringMonat===null || ringMonatJahr!==currentYear){
       ringMonat = currentYear===t.getFullYear() ? t.getMonth() : 0;
       ringMonatJahr = currentYear;
@@ -4493,8 +4764,9 @@
         '<div class="seg mini" id="jrModus" style="margin-bottom:0"><span class="seg-thumb"></span>'+
           '<button data-m="month"'+(ringModus==="month"?' class="sel"':'')+'>Monat</button>'+
           '<button data-m="year"'+(ringModus==="year"?' class="sel"':'')+'>Jahr</button>'+
+          '<button data-m="all"'+(ringModus==="all"?' class="sel"':'')+'>Übersicht</button>'+
         '</div>'+
-        '<button type="button" class="skip-btn" id="jrZurueck">‹ '+escapeHtml(h.name)+'</button>'+
+        '<button type="button" class="skip-btn" id="jrZurueck">‹ Statistik</button>'+
       '</div>'+
       '<div class="jr-summe"><b id="jrZahl"></b><span id="jrVon"></span></div>'+
       '<div class="jr-legende">'+D.hs.map(x=>'<span><i style="background:'+x.color+'"></i>'+escapeHtml(x.name)+'</span>').join("")+'</div>'+
@@ -4567,6 +4839,26 @@
       }
       const takt = Math.min(6, 1100/Math.max(1,nr));
       out = '<div class="jr-jahr" style="--takt:'+takt.toFixed(2)+'ms;--ende:'+Math.round(nr*takt+320)+'ms">'+out+'</div>';
+    }else if(ringModus==="all"){
+      // Nur zum Anschauen: Die Ringe sind zum Antippen zu klein, ein Tipp auf den
+      // Monatsnamen oeffnet den Monat.
+      out = "<span></span>";
+      for(let m=0;m<12;m++){
+        const jetzt = y===t.getFullYear() && m===t.getMonth();
+        out += '<button type="button" class="jr-mname'+(jetzt?" jetzt":"")+'" data-m="'+m+'" aria-label="'+MONTHS[m]+' öffnen">'+MONTHS[m].slice(0,3)+'</button>';
+      }
+      for(let tag=1;tag<=31;tag++){
+        out += "<u>"+tag+"</u>";
+        for(let m=0;m<12;m++){
+          const d = new Date(y,m,tag);
+          if(d.getMonth()!==m){ out += "<span></span>"; continue; }
+          if(d>t){ out += '<span class="jr-punkt"></span>'; continue; }
+          const st = ringStand(D,d); zaehle(st);
+          out += '<span class="jr-k'+(st.zu?" zu":"")+(sameDay(d,t)?" heute":"")+'" style="--m:'+m+'" title="'+ringLabel(st,d)+'">'+
+                 ringSvg(st, d, 8.6, 3.8)+(st.zu ? ringKern(st) : '')+'</span>';
+        }
+      }
+      out = '<div class="jr-alles">'+out+'</div>';
     }else{
       const m = ringMonat, dim = daysInMonth(y,m);
       let z = "";
@@ -4657,7 +4949,8 @@
     const zeilen = D.hs.map((h,i)=>{
       if(!isPlanned(h,d)) return "";
       const art = skipTypeOf(h,k), aus = isSkippedDate(h,d), an = !aus && !!(h.days||{})[k];
-      const hinweis = aus ? skipLabel(art)+" – zählt nicht" : (d < D.starts[i] ? "vor dem Start – zählt noch nicht" : "");
+      const hinweis = aus ? skipLabel(art)+" – zählt nicht" : (d < D.starts[i] ? "vor dem Start – zählt noch nicht"
+        : (wocheSchonVoll(h,d,D.starts[i]) ? "Woche schon geschafft" : ""));
       const marke = h.icon
         ? '<span class="habit-icon" style="color:'+h.color+'">'+iconSvg(h.icon,15)+'</span>'
         : '<span class="dot" style="background:'+h.color+'"></span>';
@@ -5454,6 +5747,8 @@
       '<button data-scope="habit"'+(all?"":' class="sel"')+'>Dieser Loop</button>'+
       '<button data-scope="all"'+(all?' class="sel"':"")+'>Alle Loops'+(habits.length>1?" ("+habits.length+")":"")+'</button>'+
       '</div></div>';
+    if(all) html += ringKnopfHtml();   // JAHRESRINGE: ganz oben bei "Alle Loops"
+    if(all) html += rueckblickKnopfHtml();   // JAHRESRUECKBLICK
 
     // ---- Ganz oben: "Wo stehe ich?" und zwei Kacheln ----
     // Die erste Frage der Statistik ist der Stand: wie viel vom Ziel ist
@@ -5476,7 +5771,7 @@
       '<div class="stand-zeile">'+
         '<span class="stand-zahl">'+(all ? erreichtAnz : totalDone)+'</span>'+
         '<span class="stand-von">'+(all
-          ? 'von '+scope.length+(scope.length===1 ? ' Ziel erreicht' : ' Zielen erreicht')
+          ? 'von '+scope.length+(scope.length===1 ? ' Loop geschafft' : ' Loops geschafft')
           : 'von '+zielGes)+'</span>'+
         '<span class="stand-pct">'+pctGes+'%</span>'+
       '</div>'+
@@ -6129,6 +6424,8 @@
 
     revealOnScroll(content);
 
+    verdrahteRingKnopf(content);   // JAHRESRINGE
+    verdrahteRueckblickKnopf(content);   // JAHRESRUECKBLICK
     const bildBtn = content.querySelector("#bildBtn");
     if(bildBtn) bildBtn.addEventListener("click", ()=>zeigeBild(scope[0]));
 
@@ -6219,6 +6516,243 @@
     el.classList.add(p.cls);
     el.addEventListener("animationend", ()=>el.classList.remove(p.cls), { once:true });
   }
+
+  // >>> HEUTE-RING: Ring in der "Heute"-Zeile, Abhakblatt und Tagesfarben =======
+  // Am 30.12.2026 aus der Vorschau gewaehlt: Tagesfarben, Zeile, Blatt.
+  // Ersetzt den Schnellmodus: Die Zeile oeffnet das Blatt, jeder Tipp zaehlt sofort.
+  // Ausbauen: "Kontext Dateien/heute-ring (30.12.2026).patch" rueckwaerts anwenden.
+
+  // Dieselben Gewohnheiten wie die Zahl in der Zeile (heuteStandZahlen).
+  function heuteRingStand(){
+    const t = heute(), k = keyOf(t);
+    const moeglich = currentYear === t.getFullYear()
+      ? habitsOfYear(currentYear).filter(h=>countsForStreak(h, t)) : [];
+    const dran = moeglich.filter(h=>faellig(h, t));
+    const n = dran.filter(h=>(h.days||{})[k]).length;
+    return { dran, n, k, frei: moeglich.length-dran.length, zu: dran.length>0 && n===dran.length };
+  }
+  // Der Ring wird je Zusammensetzung des Tages EINMAL gebaut und danach nur
+  // umgestellt. Nur so kann beides weich laufen, das Abhaken und das Wegnehmen.
+  function heuteRingBauen(box, st, mitZahl){
+    const bau = st.dran.map(h=>h.id+h.color).join("|");
+    if(box.hrBau === bau) return false;
+    box.hrBau = bau;
+    if(!st.dran.length){ box.innerHTML = ""; return true; }
+    const r = 9.4, U = 2*Math.PI*r, L = U/st.dran.length;
+    const offen = L-(st.dran.length>1 ? 1.6 : 0), voll = L+.05;   // voll: ohne Luecken
+    let teile = "";
+    st.dran.forEach((h,i)=>{
+      const an = !!(h.days||{})[st.k];
+      const attr = 'cx="11" cy="11" r="'+r+'" stroke-width="2.6" stroke-dashoffset="'+(-i*L).toFixed(2)+'"';
+      teile += '<circle '+attr+' stroke="rgba(255,255,255,.1)" stroke-dasharray="'+offen.toFixed(2)+' '+U.toFixed(2)+'"/>'+
+               '<circle class="hr-seg" data-id="'+h.id+'" data-an="'+(an?1:0)+'" '+attr+' stroke="'+h.color+'" style="stroke-dasharray:'+
+               (an ? (st.zu ? voll : offen) : 0).toFixed(2)+' '+U.toFixed(2)+'"/>';
+    });
+    const f = st.dran.map(h=>h.color);
+    if(f.length===1) f.push("color-mix(in srgb,"+f[0]+" 45%,white)");
+    // Dunkle Schrift auf hellen Farben, weisse auf dunklen (eigene Farben moeglich)
+    const hell = st.dran.reduce((s,h)=>{
+      const n = parseInt(String(h.color).slice(1),16);
+      return s + (.2126*(n>>16&255) + .7152*(n>>8&255) + .0722*(n&255))/255;
+    },0) / st.dran.length;
+    box.innerHTML = '<span class="hr-ring'+(st.zu ? " zu" : "")+'">'+
+      '<svg viewBox="0 0 22 22" aria-hidden="true"><g transform="rotate(-90 11 11)">'+teile+'</g></svg>'+
+      (mitZahl ? '<span class="hr-zahl">'+st.n+'/'+st.dran.length+'</span>' : '')+
+      '<span class="hr-scheibe" style="--verlauf:'+f.concat(f[0]).join(",")+';--tinte:'+(hell<.32 ? "#fff" : "#0f1115")+'">'+
+      ICONS.check+'</span></span>';
+    return true;
+  }
+  // Kommen mehrere Haken zugleich, laufen sie als EIN Schwung um den Ring: jeder
+  // Abschnitt beginnt, wo der vorige aufhoert, zusammen weich an- und ausgelaufen.
+  function heuteSchwung(ids){
+    const m = ids.length, takt = new Map();
+    const T = m>1 ? 420 + m*70 : 420;
+    const zeit = p => T*Math.acos(1-2*p)/Math.PI;
+    ids.forEach((id,i)=>{
+      const ab = m>1 ? zeit(i/m) : 0, bis = m>1 ? zeit((i+1)/m) : T;
+      takt.set(id, { ab:Math.round(ab), dauer:Math.round(bis-ab) });
+    });
+    return { takt, ende: m ? T : 0 };
+  }
+  function heuteRingSetzen(box, st){
+    const ring = box.querySelector(".hr-ring");
+    if(!ring) return heuteSchwung([]);
+    const U = 2*Math.PI*9.4, L = U/st.dran.length;
+    const offen = L-(st.dran.length>1 ? 1.6 : 0), voll = L+.05;
+    const teile = [...ring.querySelectorAll(".hr-seg")].map(c=>({
+      c, an: st.dran.some(h=>h.id===c.dataset.id && (h.days||{})[st.k])
+    }));
+    const sw = heuteSchwung(teile.filter(x=>x.an && x.c.dataset.an!=="1").map(x=>x.c.dataset.id));
+    teile.forEach(({c,an})=>{
+      const t = sw.takt.get(c.dataset.id);
+      // Die uebrigen schliessen ihre Luecken erst, wenn der Schwung angekommen ist
+      const spaeter = !t && st.zu && sw.takt.size;
+      c.style.transitionDelay = t ? t.ab+"ms" : (spaeter ? sw.ende+"ms" : "0ms");
+      c.style.transitionDuration = t ? t.dauer+"ms" : "";
+      c.style.transitionTimingFunction = t && sw.takt.size>1 ? "linear" : "";
+      c.style.strokeDasharray = (an ? (st.zu ? voll : offen) : 0).toFixed(2)+" "+U.toFixed(2);
+      c.dataset.an = an ? 1 : 0;
+    });
+    ring.style.setProperty("--warte", Math.round(sw.ende*.7)+"ms");
+    ring.classList.toggle("zu", st.zu);
+    const zahl = ring.querySelector(".hr-zahl");
+    if(zahl) zahl.textContent = st.n+"/"+st.dran.length;
+    return sw;
+  }
+  // Tagesfarben: eine Schicht je Gewohnheit, sie blendet ein, sobald sie heute
+  // erledigt ist. Die Schichten bleiben stehen, sonst gaebe es nichts zu blenden.
+  function heuteRingHauch(box, st){
+    if(!box) return;
+    const plaetze = [[20,0],[75,4],[50,18],[8,38],[92,40],[50,0]];
+    const alte = new Map([...box.children].map(el=>[el.dataset.id, el]));
+    let neuGebaut = false;
+    habitsOfYear(currentYear).forEach((h,i)=>{
+      let el = alte.get(h.id);
+      if(!el){ el = document.createElement("i"); el.dataset.id = h.id; box.appendChild(el); neuGebaut = true; }
+      alte.delete(h.id);
+      const [x,y] = plaetze[i % plaetze.length];
+      el.style.setProperty("--f", h.color);
+      el.style.setProperty("--x", x+"%");
+      el.style.setProperty("--y", y+"%");
+    });
+    alte.forEach(el=>el.remove());
+    if(neuGebaut) void box.offsetWidth;   // damit auch neue Schichten weich einblenden
+    const an = new Set(st.dran.filter(h=>(h.days||{})[st.k]).map(h=>h.id));
+    const offen = new Set(st.dran.filter(h=>!(h.days||{})[st.k]).map(h=>h.id));
+    [...box.children].forEach(el=>{
+      el.classList.toggle("an", an.has(el.dataset.id));
+      el.classList.toggle("offen", offen.has(el.dataset.id));
+    });
+  }
+  // Ring in der Zeile und Farben dahinter -- haengt an zeichneHeuteZeile.
+  function heuteRingZeichnen(){
+    const mini = document.getElementById("hrMini");
+    if(!mini) return;
+    const st = heuteRingStand();
+    if(!heuteRingBauen(mini, st, false)) heuteRingSetzen(mini, st);
+    heuteRingHauch(document.getElementById("hrHauch"), st);
+  }
+
+  // ---------- Das Blatt ----------
+  let heuteBlattTag = "";          // fuer welchen Tag das Blatt geoeffnet wurde
+  const hrGeaendert = new Map();   // im Blatt angetippt: id -> Serie davor
+  function heuteBlattOffen(){ return document.getElementById("hrOverlay").classList.contains("show"); }
+  function heuteBlattAuf(){
+    const st = heuteRingStand();
+    if(!st.dran.length && !st.frei) return;
+    heuteBlattTag = st.k;
+    heuteBlattBauen();
+    document.getElementById("hrOverlay").classList.add("show");
+    document.body.classList.add("hr-offen");
+    heuteRingHauch(document.getElementById("hrBlattHauch"), st);
+  }
+  function heuteBlattZu(){
+    if(!heuteBlattOffen()) return;
+    document.getElementById("hrOverlay").classList.remove("show");
+    document.body.classList.remove("hr-offen");
+    setTimeout(heuteNachziehen, motionOff() ? 0 : 220);   // erst verschwindet das Blatt
+  }
+  // Die Seite hinter dem Blatt zieht erst beim Schliessen nach: Solange dahinter
+  // nichts neu gebaut wird, bleibt es im Blatt fluessig -- und danach sieht man
+  // Ring, Farben und Karten sich fuellen. Gespeichert ist schon beim Antippen.
+  function heuteNachziehen(){
+    if(!hrGeaendert.size) return;
+    const geholt = [...hrGeaendert].map(([id,vorher])=>({ h:getHabit(id), vorher })).filter(x=>x.h);
+    hrGeaendert.clear();
+    geholt.forEach(({h,vorher})=>updateSidebarCard(h, currentStreak(h) > vorher));
+    zeichneHeuteZeile();
+    aktualisiereMarke();
+    if(!window.matchMedia("(max-width:720px)").matches){ skipCalWave = true; renderMain(); }
+    geholt.forEach(({h})=>pruefeZiel(h));
+  }
+  function heuteBlattBauen(){
+    const t = heute(), st = heuteRingStand(), ring = document.getElementById("hrRing");
+    ring.hrBau = null;
+    heuteRingBauen(ring, st, true);
+    document.getElementById("hrListe").innerHTML = habitsOfYear(currentYear).filter(h=>isPlanned(h,t)).map(h=>{
+      const aus = isSkippedDate(h,t), an = !aus && !!(h.days||{})[st.k];
+      const marke = h.icon
+        ? '<span class="habit-icon" style="color:'+h.color+'">'+iconSvg(h.icon,15)+'</span>'
+        : '<span class="dot" style="background:'+h.color+'"></span>';
+      return '<button type="button" class="hr-zeile" data-id="'+h.id+'" aria-pressed="'+an+'">'+marke+
+        '<span class="hr-name">'+escapeHtml(h.name)+(aus ? '<small>'+skipLabel(skipTypeOf(h,st.k))+' – zählt nicht</small>'
+          : (wocheSchonVoll(h,t) ? '<small>Woche geschafft</small>' : ''))+'</span>'+
+        '<span class="hr-kreis'+(an?" an":"")+(aus?" aus":"")+'" style="--hc:'+h.color+'">'+ICONS.check+'</span></button>';
+    }).join("");
+    heuteBlattKnopf(st);
+  }
+  function heuteBlattKnopf(st){
+    const alle = document.getElementById("hrAlle");
+    const nichtsOffen = st.zu || !st.dran.length;
+    alle.disabled = nichtsOffen;
+    alle.textContent = nichtsOffen ? "Alles erledigt" : "Alle abhaken";
+  }
+  // Das offene Blatt auf den Stand bringen, ohne etwas neu zu bauen.
+  function heuteBlattStand(){
+    const st = heuteRingStand();
+    const ring = document.getElementById("hrRing");
+    heuteRingBauen(ring, st, true);
+    const sw = heuteRingSetzen(ring, st);
+    document.querySelectorAll("#hrListe .hr-zeile").forEach(b=>{
+      const h = getHabit(b.dataset.id), kreis = b.querySelector(".hr-kreis");
+      const an = !!h && !kreis.classList.contains("aus") && !!(h.days||{})[st.k];
+      const neu = an && !kreis.classList.contains("an"), t = sw.takt.get(b.dataset.id);
+      kreis.style.setProperty("--v", (neu && t ? t.ab : 0)+"ms");
+      if(!an) kreis.classList.remove("blitz");
+      if(neu && !motionOff()) kreis.classList.add("blitz");
+      kreis.classList.toggle("an", an);
+      b.setAttribute("aria-pressed", an);
+    });
+    heuteBlattKnopf(st);
+    heuteRingHauch(document.getElementById("hrBlattHauch"), st);
+  }
+  function heuteMerken(h){ if(!hrGeaendert.has(h.id)) hrGeaendert.set(h.id, currentStreak(h)); }
+  // Ein Tipp zaehlt sofort, ein zweiter nimmt ihn zurueck.
+  function heuteBlattTippen(h){
+    const t = heute(), k = keyOf(t);
+    if(k !== heuteBlattTag){ heuteBlattZu(); zeichneHeuteZeile(); return; }   // ueber Mitternacht offen
+    if(isSkippedDate(h,t)){ toast(skipLabel(skipTypeOf(h,k))+" – dieser Tag zählt nicht."); return; }
+    heuteMerken(h);
+    h.days = h.days || {};
+    if(!h.days[k]){ h.days[k] = true; frischeLoops.add(h.id); } else delete h.days[k];
+    save();
+    heuteBlattStand();
+  }
+  // Alle auf einmal: was heute zaehlt und noch offen ist. Ruhetag, Ausnahme und
+  // nicht geplante Loops bleiben, wie sie sind.
+  function heuteBlattAlle(){
+    const k = keyOf(heute());
+    if(k !== heuteBlattTag){ heuteBlattZu(); zeichneHeuteZeile(); return; }
+    const offen = heuteRingStand().dran.filter(h=>!(h.days||{})[k]);
+    if(!offen.length) return;
+    offen.forEach(h=>{
+      heuteMerken(h);
+      h.days = h.days || {};
+      h.days[k] = true;
+      frischeLoops.add(h.id);
+    });
+    save();
+    heuteBlattStand();
+  }
+  document.getElementById("hrAlle").addEventListener("click", heuteBlattAlle);
+  document.getElementById("hrListe").addEventListener("click", (e)=>{
+    const b = e.target.closest(".hr-zeile");
+    const h = b && getHabit(b.dataset.id);
+    if(h) heuteBlattTippen(h);
+  });
+  document.getElementById("hrFertig").addEventListener("click", heuteBlattZu);
+  document.getElementById("hrOverlay").addEventListener("click", (e)=>{ if(e.target.id==="hrOverlay") heuteBlattZu(); });
+  document.addEventListener("keydown", (e)=>{
+    if(e.key==="Escape" && !document.getElementById("confirmOverlay").classList.contains("show")) heuteBlattZu();
+  });
+  // Am iPhone bleibt die App oft tagelang im Speicher: beim Wiederkommen den
+  // neuen Tag zeigen, nicht den Ring von gestern.
+  document.addEventListener("visibilitychange", ()=>{
+    if(document.visibilityState !== "visible") return;
+    if(heuteBlattOffen() && keyOf(heute()) !== heuteBlattTag) heuteBlattZu();
+    zeichneHeuteZeile();
+  });
+  // <<< HEUTE-RING ==============================================================
 
   // ---------- Schnellmodus ----------
   // Beim Einschalten sind die heute bereits erledigten Habits vorausgewählt.
@@ -7029,6 +7563,172 @@
     bildAlsDatei(d=>{ bildSpeichern(d); toast("Bild gespeichert."); });
   });
 
+  // >>> JAHRESRUECKBLICK: das ganze Jahr als Bild ===============================
+  // Knopf in der Statistik unter "Alle Loops". Nutzt das Blatt "Bild zum Teilen"
+  // samt Speichern und Teilen. Ringe und "Tage geschlossen" zaehlen wie in den
+  // Jahresringen. Ganz ausbauen: diesen Block, die CSS-Zeilen und alle Zeilen
+  // mit "JAHRESRUECKBLICK".
+  function rueckblickKnopfHtml(){
+    return '<button type="button" class="jr-knopf rb-knopf" id="rbOeffnen">'+
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+
+        '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M21 15.5l-4.5-4.5L7 20"/></svg>'+
+      '<span><b>Jahresrückblick '+currentYear+'</b><small>dein Jahr als Bild</small></span><i>›</i></button>';
+  }
+  function verdrahteRueckblickKnopf(content){
+    const b = content.querySelector("#rbOeffnen");
+    if(b) b.addEventListener("click", zeigeRueckblick);
+  }
+  function rueckblickDaten(){
+    const D = ringDaten(), y = currentYear, t = heute();
+    const monate = [];
+    let zu = 0;
+    for(let m=0;m<12;m++){
+      const tage = [];
+      for(let d=1; d<=daysInMonth(y,m); d++){
+        const tag = new Date(y,m,d), kommt = tag > t, st = ringStand(D, tag);
+        if(st.zu && !kommt) zu++;
+        tage.push({ st, kommt, k:keyOf(tag) });
+      }
+      monate.push({ erster:wdMon(new Date(y,m,1)), tage });
+    }
+    let serie = { n:0, h:null }, stark = { p:0, h:null };   // ohne Haken: kein Staerkster
+    D.hs.forEach(h=>{
+      const n = longestStreak(h);
+      if(n > serie.n) serie = { n, h };
+      const p = targetFor(h) ? doneCount(h)/targetFor(h) : 0;
+      if(p > stark.p) stark = { p, h };
+    });
+    return { hs:D.hs, jahr:y, monate, zu, serie, stark, laeuft: t.getFullYear()===y && t < new Date(y,11,31), heute:t };
+  }
+  const RB_SCHRIFT = "px -apple-system,Segoe UI,Roboto,sans-serif";
+  // Schreibt Text und kuerzt ihn, wenn er breiter als erlaubt waere
+  function rbText(x, text, px, py, groesse, gewicht, farbe, breite){
+    x.font = gewicht+" "+groesse+RB_SCHRIFT; x.fillStyle = farbe;
+    let s = String(text);
+    if(breite && x.measureText(s).width > breite){
+      while(s.length > 1 && x.measureText(s+"…").width > breite) s = s.slice(0,-1);
+      s = s.trim()+"…";
+    }
+    x.fillText(s, px, py);
+    return x.measureText(s).width;
+  }
+  function rbRing(x, cx, cy, tag){
+    const r = 10, st = tag.st, n = st.dran.length;
+    x.lineWidth = 4.6;
+    if(tag.kommt || !n){
+      x.strokeStyle = "rgba(255,255,255,.06)";
+      x.beginPath(); x.arc(cx,cy,r,0,Math.PI*2); x.stroke();
+      return;
+    }
+    const teil = Math.PI*2/n, luecke = st.zu || n===1 ? 0 : 1.6/r;
+    st.dran.forEach((h,i)=>{
+      const a = -Math.PI/2 + i*teil;
+      x.strokeStyle = (h.days||{})[tag.k] ? h.color : "rgba(255,255,255,.11)";
+      x.beginPath(); x.arc(cx,cy,r,a,a+teil-luecke+(st.zu ? .03 : 0)); x.stroke();
+    });
+    if(!st.zu) return;
+    // Geschlossen: die Mitte traegt die Farben des Rings
+    let fuellung = st.dran[0].color;
+    if(x.createConicGradient){
+      fuellung = x.createConicGradient(-Math.PI/2, cx, cy);
+      st.dran.forEach((h,i)=>fuellung.addColorStop(i/n, h.color));
+      fuellung.addColorStop(1, st.dran[0].color);
+    }
+    x.fillStyle = fuellung;
+    x.beginPath(); x.arc(cx,cy,5.4,0,Math.PI*2); x.fill();
+  }
+  // Zeichnet bis zum Anteil "auf" (0..1): die Tage laufen von Januar bis Dezember ein
+  function zeichneRueckblick(R, auf){
+    const c = document.getElementById("bildCanvas");
+    if(!c) return;
+    const x = c.getContext("2d");
+    const W = c.width, H = c.height, rand = 80;
+    x.textAlign = "left"; x.lineCap = "butt";
+    x.fillStyle = "#0f1115"; x.fillRect(0,0,W,H);
+    const plaetze = [[.12,.08],[.9,.1],[.55,.3],[.04,.55],[.96,.62],[.5,.95]];
+    R.hs.slice(0,6).forEach((h,i)=>{
+      const px = plaetze[i][0]*W, py = plaetze[i][1]*H;
+      const g = x.createRadialGradient(px,py,0,px,py,W*0.55);
+      const rgb = [1,3,5].map(n=>parseInt(String(h.color).slice(n,n+2),16)).join(",");
+      g.addColorStop(0, "rgba("+rgb+",.17)"); g.addColorStop(1, "rgba("+rgb+",0)");
+      x.fillStyle = g; x.fillRect(0,0,W,H);
+    });
+
+    const stand = R.laeuft ? " · STAND "+R.heute.getDate()+". "+MONTHS[R.heute.getMonth()].toUpperCase() : "";
+    rbText(x, "JAHRESRÜCKBLICK"+stand, rand, 112, 30, 700, "#9aa3b2");
+    rbText(x, "Mein "+R.jahr, rand, 205, 92, 800, "#ffffff");
+
+    // Drei Zahlen
+    const spalte = (W-rand*2)/3, hoch = Math.min(1, auf/0.6);
+    const zahl = (i, wert, einheit, titel, name, farbe)=>{
+      const px = rand+i*spalte;
+      const w = rbText(x, wert, px, 340, 100, 800, "#ffffff");
+      if(einheit) rbText(x, einheit, px+w+10, 340, 34, 700, "#9aa3b2");
+      rbText(x, titel, px, 388, 29, 600, "#9aa3b2", spalte-20);
+      rbText(x, name, px, 426, 29, 700, farbe, spalte-20);
+    };
+    zahl(0, Math.round(R.zu*hoch), "", "Tage geschlossen", "alle Loops erledigt", "#c8ced9");
+    const sn = Math.round(R.serie.n*hoch);
+    zahl(1, sn, sn===1 ? "Tag" : "Tage", "längste Serie", R.serie.h ? R.serie.h.name : "–", R.serie.h ? R.serie.h.color : "#9aa3b2");
+    zahl(2, Math.round(Math.max(0,R.stark.p)*100*hoch)+"%", "", "stärkster Loop", R.stark.h ? R.stark.h.name : "–", R.stark.h ? R.stark.h.color : "#9aa3b2");
+
+    // Zwoelf Monate, je ein Ring pro Tag
+    const mb = (W-rand*2-32*3)/4, zelle = mb/7;
+    const gesamt = R.monate.reduce((a,m)=>a+m.tage.length, 0);
+    let nr = 0;
+    R.monate.forEach((monat,m)=>{
+      const mx = rand+(m%4)*(mb+32), my = 505+Math.floor(m/4)*222;
+      rbText(x, MONTHS[m].slice(0,3), mx+3, my+22, 26, 700, "#9aa3b2");
+      monat.tage.forEach((tag,i)=>{
+        if(nr++ >= auf*gesamt) return;
+        const p = monat.erster+i;
+        rbRing(x, mx+(p%7+0.5)*zelle, my+34+(Math.floor(p/7)+0.5)*zelle, tag);
+      });
+    });
+
+    // Legende: hoechstens zwei Zeilen
+    let lx = rand, ly = 1200;
+    x.font = "600 27"+RB_SCHRIFT;
+    for(let i=0; i<R.hs.length; i++){
+      const h = R.hs[i], breit = Math.min(360, x.measureText(h.name).width);
+      if(lx+24+breit > W-rand){ lx = rand; ly += 38; }
+      if(ly > 1238){ rbText(x, "und "+(R.hs.length-i)+" weitere", W-rand-190, 1238, 27, 600, "#9aa3b2"); break; }
+      x.fillStyle = h.color; x.beginPath(); x.arc(lx+8, ly-9, 8, 0, Math.PI*2); x.fill();
+      rbText(x, h.name, lx+24, ly, 27, 600, "#c8ced9", 360);
+      lx += 24+breit+30;
+    }
+
+    // Fusszeile wie beim Bild zu einem Loop
+    const fy = 1308, F = W*0.042;
+    const wY = rbText(x, "Year", rand, fy, F, 700, "#e7eaf0");
+    const vor = bildLigatur(x, rand+wY, fy, F, R.stark.h ? R.stark.h.color : "#4f8cff");
+    rbText(x, "op", rand+wY+vor, fy, F, 700, "#e7eaf0");
+    x.textAlign = "right";
+    rbText(x, String(R.jahr), W-rand, fy, W*0.036, 600, "#9aa3b2");
+    x.textAlign = "left";
+  }
+  function zeigeRueckblick(){
+    const R = rueckblickDaten();
+    if(!R.hs.length) return;
+    bildLoop = { name:"Rückblick", year:R.jahr };   // nur fuer den Dateinamen
+    document.getElementById("bildTitel").textContent = "Jahresrückblick "+R.jahr;
+    document.getElementById("bildInfo").textContent =
+      "Jeder Ring ist ein Tag. Geschlossen ist er, wenn alle Loops des Tages erledigt waren.";
+    document.getElementById("bildOverlay").classList.add("show");
+
+    if(bildLauf) cancelAnimationFrame(bildLauf);
+    if(motionOff() || !animOn){ zeichneRueckblick(R, 1); return; }
+    const dauer = 1500, t0 = performance.now();
+    const netz = setTimeout(()=>{ if(bildLauf){ cancelAnimationFrame(bildLauf); bildLauf=null; } zeichneRueckblick(R,1); }, dauer+500);
+    (function bild(jetzt){
+      const u = Math.min(1, (jetzt-t0)/dauer);
+      zeichneRueckblick(R, 1-Math.pow(1-u,3));
+      if(u < 1) bildLauf = requestAnimationFrame(bild);
+      else { bildLauf = null; clearTimeout(netz); }
+    })(t0);
+  }
+  // <<< JAHRESRUECKBLICK =======================================================
+
   // ---------- Export / Import ----------
   function exportData(){
     const d=new Date();
@@ -7137,7 +7837,7 @@
   document.getElementById("sYearNext").addEventListener("click",()=>{ changeYear(1);  openSettings(); });
   document.getElementById("printBtn").addEventListener("click",()=>window.print());
   document.getElementById("backBtn").addEventListener("click",()=>{
-    if(ringeOffen && view!=="stats"){ ringeSchliessen(); return; }   // JAHRESRINGE: erst zurueck zum Loop
+    if(ringeOffen){ ringeSchliessen(); return; }   // JAHRESRINGE: erst zurueck zur Statistik
     pendingAnim = { sel:".sidebar", cls:"anim-left" };
     seitenAbgang("#content", "anim-left");   // der Loop geht nach rechts hinaus
     // Die Liste steht schon und aendert sich nicht -- nicht neu bauen.
@@ -7151,7 +7851,8 @@
   function richtungsKlasse(neu, alt){ return neu > alt ? "anim-right" : "anim-left"; }
 
   function setView(v){
-    if(v===view) return;
+    if(v===view){ if(ringeOffen) ringeSchliessen(); return; }   // JAHRESRINGE
+    ringeOffen = false;
     const cls = richtungsKlasse(v==="stats" ? 2 : 1, view==="stats" ? 2 : 1);
     view = v;
     localStorage.setItem(VIEW_KEY, view);
@@ -7179,7 +7880,8 @@
       // man merkt, in welche Richtung man sich bewegt.
       const neu = (t==="habits") ? 0 : (t==="stats" ? 2 : 1);
       const alt = seitenIndex();
-      if(neu === alt) return;
+      if(neu === alt){ if(ringeOffen) ringeSchliessen(); return; }   // JAHRESRINGE
+      ringeOffen = false;
       const cls = richtungsKlasse(neu, alt);
 
       // Kalender <-> Statistik ist ein anderer Fall als alles andere: Dort
@@ -7317,7 +8019,7 @@
     }, 120);
   });
 
-  document.getElementById("quickBtn").addEventListener("click",()=>{ quickMode ? endQuick() : startQuick(); });
+  document.getElementById("quickBtn").addEventListener("click", heuteBlattAuf);   // HEUTE-RING (vorher: Schnellmodus)
   document.getElementById("quickCancel").addEventListener("click",endQuick);
   document.getElementById("quickApply").addEventListener("click",applyQuick);
 
@@ -7707,8 +8409,9 @@
   }
 
   // >>> ZIELE =================================================================
-  // Ziele liegen UEBER den Loops: Ein Aufbau-Ziel buendelt Loops, ein Zaehl-Ziel
-  // zaehlt per "+1". Gespeichert getrennt in state.ziele (geht mit in Export und
+  // Ziele liegen UEBER den Loops: Ein Aufbau-Ziel buendelt Loops. Zaehl-Ziele
+  // (bis 30.12.2026) sind ausgebaut; schon angelegte bleiben gespeichert, werden
+  // aber nicht mehr gezeigt. Gespeichert getrennt in state.ziele (geht mit in Export und
   // Import) -- die Loops selbst und ihre Haken bleiben unveraendert. Entschieden
   // mit Torben am 25.12.2026. Ausbauen: siehe Hinweis am CSS-Block ">>> ZIELE".
   const ZIELE_KEY = "habitTracker.ziele";   // Schalter "Ziele anzeigen"
@@ -7718,20 +8421,27 @@
   let zielForm = null;
 
   function zielId(){ return "z"+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
-  function zieleDesJahres(y){ return (state.ziele||[]).filter(z=>z.year===y); }
+  function zieleDesJahres(y){ return (state.ziele||[]).filter(z=>z.year===y && z.art!=="zaehl"); }
   function getZiel(id){ return (state.ziele||[]).find(z=>z.id===id); }
   function zielLoops(z){
     return (z.loops||[]).map(getHabit).filter(h=>h && h.year===z.year)
       .sort((a,b)=>(a.order??0)-(b.order??0));
   }
 
-  // Fortschritt 0..1. Aufbau-Ziel: geschaffte durch vorgenommene Tage aufs Jahr,
-  // jede Gewohnheit zaehlt gleich viel und hoechstens 100 %.
+  // Wie bei den Loops "x von y": die Tage aller Loops des Ziels zusammen. Jeder
+  // Loop zaehlt hoechstens bis zu seinem eigenen Ziel, sonst glich ein fleissiger
+  // den anderen aus.
+  function zielZahlen(z){
+    return zielLoops(z).reduce((a,h)=>{
+      const t = targetFor(h);
+      if(t>0){ a.erfuellt += Math.min(t, doneCount(h)); a.von += t; }
+      return a;
+    }, {erfuellt:0, von:0});
+  }
+  // Fortschritt 0..1, aus denselben Zahlen wie die Zeile
   function zielAnteil(z){
-    if(z.art==="zaehl") return z.soll>0 ? Math.min(1, (z.zaehlungen||[]).length/z.soll) : 0;
-    const hs = zielLoops(z);
-    if(!hs.length) return 0;
-    return hs.reduce((a,h)=>{ const t = targetFor(h); return a + (t>0 ? Math.min(1, doneCount(h)/t) : 0); }, 0)/hs.length;
+    const n = zielZahlen(z);
+    return n.von ? n.erfuellt/n.von : 0;
   }
   // "So weit solltest du heute sein": Anteil der zaehlenden Tage, die seit dem
   // Start der Gewohnheit schon vorbei sind.
@@ -7747,82 +8457,114 @@
     }
     return alle ? bis/alle : 0;
   }
-  function zielSoll(z){
-    if(z.art!=="zaehl"){
-      const hs = zielLoops(z);
-      return hs.length ? hs.reduce((a,h)=>a+sollAnteil(h),0)/hs.length : 0;
-    }
-    const t = heute(), jan = new Date(z.year,0,1), ende = new Date(z.year,11,31);
-    const c = new Date(z.created || jan);
-    let start = new Date(c.getFullYear(), c.getMonth(), c.getDate());
-    if(start < jan) start = jan;
-    if(t >= ende) return 1;
-    if(t < start) return 0;
-    return (t-start)/(ende-start);
+  function zielSoll(z){   // gewichtet wie der Fortschritt, sonst passte der Strich nicht zum Balken
+    let soll = 0, von = 0;
+    zielLoops(z).forEach(h=>{ const t = targetFor(h); if(t>0){ soll += sollAnteil(h)*t; von += t; } });
+    return von ? soll/von : 0;
   }
 
-  // Ein Ring = ein Tag: je anstehender Gewohnheit ein Abschnitt in ihrer Farbe,
-  // gefuellt, wenn erledigt. Ruhetage, Ausnahmen, nicht geplante Tage und Tage
-  // vor dem Start fallen heraus. Die Mitte leuchtet, wenn alles geschafft ist.
-  function tagesRing(z, hs, starts, d, nr){
+  // Ein Ring = ein Tag, so wie der Heute-Ring: je anstehender Gewohnheit ein
+  // Abschnitt in ihrer Farbe. Ruhetage, Ausnahmen, nicht geplante Tage und Tage
+  // vor dem Start fallen heraus.
+  function tagesStand(hs, starts, d){
     const k = keyOf(d);
-    const dran = hs.filter((h,i)=> d >= starts[i] && countsForStreak(h,d));
-    const R = 8.6, U = 2*Math.PI*R, n = dran.length;
-    const L = n ? U/n : U, luecke = n>1 ? 1.8 : 0;
-    const merk = z.id+"|"+k, vorher = ringGesehen.get(merk);
-    const an = new Set();
-    let spur = n ? "" : '<circle class="zr-leer" cx="11" cy="11" r="'+R+'"/>', voll = "";
-    dran.forEach((h,i)=>{
-      const attr = 'cx="11" cy="11" r="'+R+'" stroke-dasharray="'+(L-luecke).toFixed(2)+' '+U.toFixed(2)+
-                   '" stroke-dashoffset="'+(-i*L).toFixed(2)+'"';
-      spur += '<circle class="zr-spur" '+attr+'/>';
-      if((h.days||{})[k]){
-        an.add(h.id);
-        voll += '<circle class="zr-an'+(vorher && !vorher.has(h.id) ? " neu" : "")+'" '+attr+
-                ' style="stroke:'+h.color+';--i:'+(nr*n+i)+'"/>';
-      }
-    });
-    ringGesehen.set(merk, an);
-    const komplett = n>0 && an.size===n;
-    return { dran:n, erledigt:an.size,
-      svg:'<span class="zr-bild"><svg class="zring" viewBox="0 0 22 22" aria-hidden="true"><g transform="rotate(-90 11 11)">'+spur+voll+'</g></svg>'+
-          (komplett ? '<i class="zr-kern" style="'+zielFarben(dran)+';--d:'+nr+'"></i>' : "")+'</span>' };
+    const dran = hs.filter((h,i)=> d >= starts[i] && faellig(h,d,starts[i]));
+    const an = new Set(dran.filter(h=>(h.days||{})[k]).map(h=>h.id));
+    return { k, dran, an, zu: dran.length>0 && an.size===dran.length };
   }
-  // Die Farben der Mitte; bei nur einer Gewohnheit mit einem helleren Ton
+  // Laenge eines Abschnitts: leer 0, voller Tag ohne Luecken
+  function zrLaenge(st, an){
+    const U = 2*Math.PI*9.4, n = st.dran.length, L = U/n;
+    return (an ? (st.zu ? L+.05 : L-(n>1 ? 1.6 : 0)) : 0).toFixed(2)+" "+U.toFixed(2);
+  }
+  function zrBauen(z, st, nr){
+    const U = 2*Math.PI*9.4, n = st.dran.length, L = n ? U/n : U;
+    const vorher = ringGesehen.get(z.id+"|"+st.k);
+    let teile = n ? "" : '<circle class="zr-leer" cx="11" cy="11" r="9.4"/>';
+    st.dran.forEach((h,i)=>{
+      const attr = 'cx="11" cy="11" r="9.4" stroke-dashoffset="'+(-i*L).toFixed(2)+'"';
+      const an = st.an.has(h.id);
+      teile += '<circle class="zr-spur" '+attr+' stroke-dasharray="'+(L-(n>1 ? 1.6 : 0)).toFixed(2)+' '+U.toFixed(2)+'"/>'+
+               '<circle class="zr-an'+(an && vorher && !vorher.has(h.id) ? " neu" : "")+'" data-id="'+h.id+'" data-an="'+(an?1:0)+'" '+attr+
+               ' style="stroke:'+h.color+';stroke-dasharray:'+zrLaenge(st,an)+';--i:'+(nr*n+i)+'"/>';
+    });
+    return '<span class="zr-bild'+(st.zu ? " zu" : "")+'" style="--d:'+nr+(n ? ";"+zielFarben(st.dran) : "")+'">'+
+           '<svg class="zring" viewBox="0 0 22 22" aria-hidden="true"><g transform="rotate(-90 11 11)">'+teile+'</g></svg>'+
+           (n ? '<i class="zr-kern">'+ICONS.check+'</i>' : '')+'</span>';
+  }
+  // Ein stehender Ring wird nur umgestellt: So laufen Haken UND Wegnehmen weich.
+  function zrSetzen(bild, st){
+    const teile = [...bild.querySelectorAll(".zr-an")];
+    const weg = teile.filter(c=>c.dataset.an==="1" && !st.an.has(c.dataset.id));
+    if(weg.length){ weg.forEach(c=>c.classList.remove("neu")); bild.getBoundingClientRect(); }
+    teile.forEach(c=>{
+      const an = st.an.has(c.dataset.id);
+      // Als Animation, nicht als Uebergang: so fuellt es sich auch dann sichtbar,
+      // wenn die Startseite beim Abhaken gerade verdeckt war.
+      if(an && c.dataset.an!=="1") c.classList.add("neu");
+      c.style.strokeDasharray = zrLaenge(st, an);
+      c.dataset.an = an ? 1 : 0;
+    });
+    bild.classList.toggle("zu", st.zu);
+  }
+  // Die Farben der Mitte und die dazu lesbare Farbe des Hakens
   function zielFarben(hs){
     const f = hs.map(h=>h.color);
     if(f.length===1) f.push("color-mix(in srgb,"+f[0]+" 45%,white)");
-    return "--verlauf:"+f.concat(f[0]).join(",");
+    const hell = hs.reduce((s,h)=>{
+      const n = parseInt(String(h.color).slice(1),16);
+      return s + (.2126*(n>>16&255) + .7152*(n>>8&255) + .0722*(n&255))/255;
+    },0) / hs.length;
+    return "--verlauf:"+f.concat(f[0]).join(",")+";--tinte:"+(hell<.32 ? "#fff" : "#0f1115");
   }
-  function zielRingeHtml(z){
+  // Die laufende Woche von Montag bis Sonntag (im abgeschlossenen Jahr die
+  // letzte). Neu gebaut wird nur, wenn sich die Tage oder ihre Zusammensetzung
+  // aendern.
+  function zielRingeSetzen(box, z){
     const t = heute();
-    if(z.year > t.getFullYear()) return '<span class="ziel-heute">startet '+z.year+'</span>';
+    const stand = box.parentElement.querySelector("[data-heute]");   // steht oben in der Zeile
+    if(z.year > t.getFullYear()){ box.zrBau = null; box.innerHTML = ""; stand.textContent = " · startet "+z.year; return; }
     const hs = zielLoops(z), starts = hs.map(startTag);
-    const ende = z.year === t.getFullYear() ? t : new Date(z.year,11,31);
-    let out = "", info = null;
-    for(let i=6;i>=0;i--){
-      const d = new Date(ende.getFullYear(), ende.getMonth(), ende.getDate()-i);
-      // Immer sieben Plaetze, heute rechts: Tage vor dem Zieljahr (Anfang
-      // Januar) bleiben als blasse, leere Ringe stehen.
-      if(d.getFullYear() !== z.year){
-        out += '<span class="zr-tag vor"><svg class="zring" viewBox="0 0 22 22" aria-hidden="true">'+
-               '<circle class="zr-leer" cx="11" cy="11" r="8.6"/></svg>'+WD_SHORT[wdMon(d)]+'</span>';
-        continue;
-      }
-      const r = tagesRing(z, hs, starts, d, 6-i);
-      const istHeute = sameDay(d,t);
-      if(istHeute) info = r;
-      out += '<span class="zr-tag'+(istHeute?" heute":"")+'">'+r.svg+WD_SHORT[wdMon(d)]+'</span>';
+    const bezug = z.year === t.getFullYear() ? t : new Date(z.year,11,31);
+    const tage = [];
+    for(let i=0;i<7;i++){
+      const d = new Date(bezug.getFullYear(), bezug.getMonth(), bezug.getDate()-wdMon(bezug)+i);
+      // Tage ausserhalb des Zieljahrs und kommende Tage bleiben blass und leer
+      const art = d.getFullYear() !== z.year ? "vor" : (d > t ? "kommt" : "");
+      tage.push({ d, nr:i, art, st: art ? null : tagesStand(hs, starts, d) });
     }
-    if(info) out += '<span class="ziel-heute">'+(info.dran ? "heute "+info.erledigt+"/"+info.dran : "heute frei")+'</span>';
-    return out;
+    const bau = tage.map(x=> x.st ? x.st.k+":"+x.st.dran.map(h=>h.id+h.color).join(",") : x.art).join("|");
+    if(box.zrBau !== bau){
+      box.zrBau = bau;
+      box.innerHTML = tage.map(x=>{
+        const wt = WD_SHORT[wdMon(x.d)];
+        if(!x.st) return '<span class="zr-tag '+x.art+'"><svg class="zring" viewBox="0 0 22 22" aria-hidden="true">'+
+                         '<circle class="zr-leer" cx="11" cy="11" r="9.4"/></svg>'+wt+'</span>';
+        return '<span class="zr-tag'+(sameDay(x.d,t) ? " heute" : "")+'">'+zrBauen(z, x.st, x.nr)+wt+'</span>';
+      }).join("");
+    }else{
+      tage.forEach((x,i)=>{ if(x.st) zrSetzen(box.children[i].firstElementChild, x.st); });
+    }
+    tage.forEach(x=>{ if(x.st) ringGesehen.set(z.id+"|"+x.st.k, x.st.an); });
+    const jetzt = tage.find(x=>x.st && sameDay(x.d,t));
+    stand.textContent = !jetzt ? "" :
+      (jetzt.st.dran.length ? " · heute "+jetzt.st.an.size+"/"+jetzt.st.dran.length : " · heute frei");
   }
 
+  // Zugeklappt: wie oft diese Woche noch, ueber alle Wochen-Loops des Ziels
+  function zielWoche(box, z){
+    const staende = zielLoops(z).map(h=>wochenStand(h)).filter(Boolean);
+    box.hidden = !staende.length;
+    if(!staende.length) return;
+    const rest = staende.reduce((a,w)=>a+Math.max(0, w.soll-w.erledigt), 0);
+    box.classList.toggle("ok", !rest);
+    box.querySelector("span").textContent = rest ? "Diese Woche noch "+rest+"×." : "Wochenziele geschafft ✓";
+  }
   // Zahlen, Balken, Strich und Ringe -- beim Aufbau und bei jeder Aenderung.
   function zielFuellen(el, z, balkenSofort){
     const anteil = zielAnteil(z);
     const zahl = el.querySelector("[data-zahl]");
-    const wert = z.art==="zaehl" ? (z.zaehlungen||[]).length : Math.round(anteil*100);
+    const wert = Math.round(anteil*100);
     if(zahl.textContent === "") zahl.textContent = wert; else animateNumber(zahl, wert);
     const fill = el.querySelector(".ziel-leiste .bar > span");
     fill.dataset.pct = anteil*100;
@@ -7834,21 +8576,18 @@
     const fertig = anteil >= 1, pille = el.querySelector(".ziel-pille");
     el.classList.toggle("fertig", fertig);
     if(!fertig) pille.innerHTML = ""; else if(!pille.firstChild) pille.innerHTML = FERTIG_PILL;
-    if(z.art==="zaehl"){
-      const n = (z.zaehlungen||[]).length;
-      el.querySelector(".ziel-zuletzt").textContent = n ? "zuletzt "+fmtD(new Date(z.zaehlungen[n-1])) : "noch keiner";
-      el.querySelector(".ziel-minus").hidden = !n;
-    }else{
-      el.querySelector(".ziel-ringe").innerHTML = zielRingeHtml(z);
-    }
+    const n = zielZahlen(z), erfuellt = el.querySelector("[data-erfuellt]");
+    if(erfuellt.textContent === "") erfuellt.textContent = n.erfuellt; else animateNumber(erfuellt, n.erfuellt);
+    el.querySelector("[data-von]").textContent = n.von;
+    zielRingeSetzen(el.querySelector(".ziel-ringe"), z);
+    zielWoche(el.querySelector(".ziel-woche"), z);
   }
 
   const ZIEL_STIFT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7.5 18.5 3 20l1.5-4.5Z"/></svg>';
 
   function baueZiel(z, nr, intro){
-    const aufbau = z.art!=="zaehl";
     const el = document.createElement("div");
-    el.className = "ziel"+(aufbau ? "" : " zaehl")+(aufbau && (z.offen || quickMode) ? " offen" : "")+(intro ? " intro" : "");
+    el.className = "ziel"+(z.offen || quickMode ? " offen" : "")+(intro ? " intro" : "");
     el.dataset.ziel = z.id;
     el.style.setProperty("--hc", z.color);
     el.style.setProperty("--pv", fertigTakt(nr));
@@ -7858,45 +8597,27 @@
         '<span class="habit-icon" style="color:'+z.color+'">'+iconSvg(z.icon||"ziel",15)+'</span>'+
         '<span class="ziel-name">'+escapeHtml(z.name)+'</span>'+
         '<span class="ziel-pille"></span>'+
-        '<span class="ziel-wert"><b data-zahl></b><small>'+(aufbau ? "%" : " / "+z.soll)+'</small></span>'+
-        (aufbau ? '<span class="ziel-pfeil">›</span>' : '')+
+        '<span class="ziel-marke">Ziel</span>'+
+        '<span class="ziel-pfeil">›</span>'+
       '</button>'+
+      '<div class="ziel-zeile"><span data-erfuellt></span> von <span data-von></span> erfüllt · <span data-zahl></span>%<span data-heute></span></div>'+
       '<div class="ziel-leiste"><div class="bar"><span style="transform:scaleX(0);'+gradientStyle(z.color)+'"></span></div>'+
         '<i class="ziel-strich" title="So weit solltest du heute sein"></i></div>'+
-      (aufbau
-        ? '<div class="ziel-ringe"></div>'+
-          '<div class="ziel-inhalt"><div class="ziel-inner"><div class="ziel-karten"></div>'+
-            (zielLoops(z).length ? '' : '<p class="ziel-leer">Noch keine Gewohnheiten.</p>')+
-            '<button class="ziel-bearbeiten" type="button">'+ZIEL_STIFT+'Ziel bearbeiten</button></div></div>'
-        : '<div class="ziel-zaehl"><button class="ziel-plus" type="button">+1</button>'+
-            '<span class="ziel-zuletzt"></span><button class="ziel-minus" type="button">Rückgängig</button></div>');
+      '<div class="ziel-ringe"></div>'+
+      '<div class="ziel-woche" hidden><div><span></span></div></div>'+
+      '<div class="ziel-inhalt"><div class="ziel-inner"><div class="ziel-karten"></div>'+
+        (zielLoops(z).length ? '' : '<p class="ziel-leer">Noch keine Loops.</p>')+
+        '<button class="ziel-bearbeiten" type="button">'+ZIEL_STIFT+'Ziel bearbeiten</button></div></div>';
     zielFuellen(el, z, !intro);
 
     el.querySelector(".ziel-kopf").addEventListener("click", ()=>{
-      if(!aufbau){ oeffneZielForm("zaehl", z.id); return; }
       if(quickMode) return;
       z.offen = !el.classList.contains("offen");
       el.classList.toggle("offen", z.offen);
       if(z.offen){ el.classList.add("auf"); setTimeout(()=>el.classList.remove("auf"), 800); }
       save();
     });
-    if(aufbau){
-      el.querySelector(".ziel-bearbeiten").addEventListener("click", ()=>oeffneZielForm("aufbau", z.id));
-    }else{
-      el.querySelector(".ziel-plus").addEventListener("click", (e)=>{
-        z.zaehlungen = z.zaehlungen || [];
-        z.zaehlungen.push(Date.now()); save();
-        zielFuellen(el, z, true);
-        const plus = e.currentTarget;
-        plus.classList.remove("blitz"); void plus.offsetWidth; plus.classList.add("blitz");
-        if(z.zaehlungen.length === z.soll) toast("„"+z.name+"“ geschafft!");
-      });
-      el.querySelector(".ziel-minus").addEventListener("click", ()=>{
-        if(!(z.zaehlungen||[]).length) return;
-        z.zaehlungen.pop(); save(); zielFuellen(el, z, true);
-        toast("Letzten Zähler zurückgenommen.");
-      });
-    }
+    el.querySelector(".ziel-bearbeiten").addEventListener("click", ()=>oeffneZielForm(z.id));
     return el;
   }
 
@@ -7942,17 +8663,18 @@
     pruefeZiel(h);
   }
 
-  // Ziele nach oben, ihre Gewohnheiten hinein -- die Karten sind dieselben wie
+  // Ziele an ihren Platz (ohne eigenen: oben), ihre Gewohnheiten hinein -- die Karten sind dieselben wie
   // sonst (mit Balken, Flamme und allen Klicks).
   function zieleEinordnen(list, intro, karteBauen){
     if(!zieleOn) return;
-    const ziele = zieleDesJahres(currentYear);
+    const platz_ = (z)=> typeof z.order === "number" ? z.order : -1;
+    const ziele = zieleDesJahres(currentYear).sort((a,b)=>platz_(a)-platz_(b));
     if(!ziele.length) return;
     const habits = habitsOfYear(currentYear);
     const karten = new Map();
     list.querySelectorAll(":scope > .habit-card").forEach(c=>karten.set(c.dataset.id, c));
     const vergeben = new Set();
-    const oben = document.createDocumentFragment();
+    const gebaut = [];
     ziele.forEach((z,nr)=>{
       const el = baueZiel(z, nr, intro);
       const platz = el.querySelector(".ziel-karten");
@@ -7966,9 +8688,21 @@
         zielHaken(c, h);
         platz.appendChild(c);
       });
-      oben.appendChild(el);
+      if(!quickMode){
+        el.draggable = true;
+        attachDragHandlers(el);
+        attachTouchDragHandlers(el);
+      }
+      gebaut.push([z, el]);
     });
-    list.insertBefore(oben, list.firstChild);
+    // Erst wenn alle Ziele ihre Loops geholt haben, steht fest, wer frei bleibt
+    const frei = [...list.querySelectorAll(":scope > .habit-card")];
+    gebaut.forEach(([z, el])=>{
+      const danach = frei.find(c=>(getHabit(c.dataset.id).order??0) > platz_(z));
+      list.insertBefore(el, danach || null);
+    });
+    if(intro) [...list.querySelectorAll(":scope > .ziel, :scope > .habit-card")]
+      .forEach((c,i)=>c.style.setProperty("--d", (i*55)+"ms"));
     if(intro){
       void list.offsetWidth;
       list.querySelectorAll(".ziel-leiste .bar > span").forEach((f,i)=>{
@@ -7993,19 +8727,16 @@
     document.getElementById("neuOverlay").classList.remove("show");
     document.getElementById("zielOverlay").classList.remove("show");
   }
-  function oeffneZielForm(art, id){
+  function oeffneZielForm(id){
     const z = id ? getZiel(id) : null;
     const jahr = z ? z.year : currentYear;
-    zielForm = { art:art, id:id||null, jahr:jahr, loops:new Set(z ? z.loops : []), icon:z ? z.icon : "ziel",
+    zielForm = { id:id||null, jahr:jahr, loops:new Set(z ? z.loops : []), icon:z ? z.icon : "ziel",
                  color:z ? z.color : COLORS[(zieleDesJahres(jahr).length+2) % COLORS.length] };
     document.getElementById("zielTitel").textContent =
-      (z ? "Ziel bearbeiten" : art==="zaehl" ? "Neues Zähl-Ziel" : "Neues Aufbau-Ziel")+" ("+jahr+")";
+      (z ? "Ziel bearbeiten" : "Neues Ziel")+" ("+jahr+")";
     const name = document.getElementById("zName");
     name.value = z ? z.name : "";
-    name.placeholder = art==="zaehl" ? "z. B. 15-km-Läufe" : "z. B. Breiter werden";
-    document.getElementById("zSoll").value = (z && art==="zaehl") ? z.soll : 30;
-    document.getElementById("zSollFeld").hidden = art!=="zaehl";
-    document.getElementById("zLoopsFeld").hidden = art==="zaehl";
+    name.placeholder = "z. B. Breiter werden";
     document.getElementById("zLoeschen").style.display = z ? "" : "none";
     zielFormZeichnen();
     document.getElementById("zielOverlay").classList.add("show");
@@ -8020,7 +8751,7 @@
     };
     const loops = document.getElementById("zLoops"); loops.innerHTML = "";
     const hs = habitsOfYear(zielForm.jahr);
-    if(!hs.length) loops.innerHTML = '<p class="ziel-leer">Lege zuerst Gewohnheiten an.</p>';
+    if(!hs.length) loops.innerHTML = '<p class="ziel-leer">Lege zuerst Loops an.</p>';
     hs.forEach(h=>{
       const b = knopf(loops, zielForm.loops.has(h.id) ? "an" : "",
         '<i style="background:'+h.color+'"></i>'+escapeHtml(h.name), x=>{
@@ -8041,21 +8772,16 @@
   function zielSpeichern(){
     const f = zielForm, name = document.getElementById("zName").value.trim();
     if(!name){ toast("Bitte gib einen Namen ein."); return; }
-    let soll = 0;
-    if(f.art==="zaehl"){
-      soll = parseInt(document.getElementById("zSoll").value,10);
-      if(!soll || soll<1 || soll>999){ toast("Wie viele Male? Eine Zahl von 1 bis 999."); return; }
-    }else if(!f.loops.size){ toast("Wähle mindestens eine Gewohnheit aus."); return; }
+    if(!f.loops.size){ toast("Wähle mindestens einen Loop aus."); return; }
     state.ziele = state.ziele || [];
     let z = f.id ? getZiel(f.id) : null;
     const neu = !z;
     if(neu){
-      z = { id:zielId(), year:f.jahr, art:f.art, zaehlungen:[], offen:false, created:Date.now() };
+      z = { id:zielId(), year:f.jahr, art:"aufbau", offen:false, created:Date.now() };
       state.ziele.push(z);
     }
     z.name = name; z.icon = f.icon; z.color = f.color;
-    z.loops = f.art==="zaehl" ? [] : [...f.loops];
-    if(f.art==="zaehl") z.soll = soll;
+    z.loops = [...f.loops];
     save(); zielOverlaysSchliessen();
     if(neu) mobileDetail = false;   // am Handy dorthin, wo das neue Ziel steht
     renderAll();
@@ -8064,7 +8790,7 @@
   function zielLoeschen(){
     const z = getZiel(zielForm.id);
     if(!z) return;
-    askConfirm("Ziel „"+z.name+"“ löschen? Deine Gewohnheiten und Haken bleiben.", "Löschen", ()=>{
+    askConfirm("Ziel „"+z.name+"“ löschen? Deine Loops und Haken bleiben.", "Löschen", ()=>{
       state.ziele = state.ziele.filter(x=>x.id!==z.id);
       save(); zielOverlaysSchliessen(); renderAll();
       toast("Ziel gelöscht.");
@@ -8074,13 +8800,15 @@
   function zieleOhneLoop(id){
     (state.ziele||[]).forEach(z=>{ z.loops = (z.loops||[]).filter(x=>x!==id); });
   }
-  // Jahreswechsel: Ziele mitnehmen, auf die neuen Loops umgehaengt, Zaehler bei null.
+  // Jahreswechsel: Ziele mitnehmen, auf die neuen Loops umgehaengt.
   function zieleUebernehmen(neuIds){
     const da = new Set(zieleDesJahres(currentYear).map(z=>nameKey(z.name)));
     zieleDesJahres(currentYear-1).forEach(z=>{
       if(da.has(nameKey(z.name))) return;
+      const alt = habitsOfYear(currentYear-1);
       state.ziele.push(Object.assign({}, z, {
-        id:zielId(), year:currentYear, zaehlungen:[], offen:false, created:Date.now(),
+        id:zielId(), year:currentYear, offen:false, created:Date.now(),
+        order: typeof z.order === "number" ? alt.filter(h=>h.order < z.order).length - .5 : undefined,
         loops:(z.loops||[]).map(i=>neuIds[i]).filter(Boolean)
       }));
     });
@@ -8088,7 +8816,7 @@
 
   document.querySelectorAll("#neuOverlay .wahl").forEach(b=>b.addEventListener("click", ()=>{
     zielOverlaysSchliessen();
-    if(b.dataset.wahl==="loop") openModal(null); else oeffneZielForm(b.dataset.wahl, null);
+    if(b.dataset.wahl==="loop") openModal(null); else oeffneZielForm(null);
   }));
   ["neuOverlay","zielOverlay"].forEach(id=>document.getElementById(id).addEventListener("click", (e)=>{
     if(e.target.id===id) zielOverlaysSchliessen();
